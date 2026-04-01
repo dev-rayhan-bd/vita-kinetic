@@ -843,7 +843,7 @@ model ContactUsInfo {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
   userId      String   @db.ObjectId
   email       String
-  phoneNumber String
+  phoneNumber String?
   location    String?
   facebook    String?
   instagram   String?
