@@ -9,6 +9,7 @@ const createSchema = z.object({
 const updateSchema = z.object({
   body: z.object({
     specialtyName: z.string().optional(),
+    isActive: z.boolean().optional(),
   }),
 });
 

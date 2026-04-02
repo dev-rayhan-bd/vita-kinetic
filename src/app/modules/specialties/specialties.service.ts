@@ -115,6 +115,9 @@ const getSpecialtiesListFromDb = async (
 
 const getAllSpecialtiesListFromDb = async () => {
   const result = await prisma.specialties.findMany({
+    where: {
+      isActive: true,
+    },
     orderBy: {
       createdAt: 'desc',
     },
@@ -144,6 +147,7 @@ const getSpecialtiesByIdFromDb = async (
 type UpdateSpecialtyPayload = {
   specialtyName?: string;
   specialtyImage?: string;
+  isActive?: boolean;
 };
 
 const updateSpecialtiesIntoDb = async (
@@ -198,6 +202,7 @@ const updateSpecialtiesIntoDb = async (
     where: { id: specialtiesId },
     data: {
       ...updateData,
+      isActive: payload.isActive !== undefined ? payload.isActive : existingSpecialty.isActive,
       specialtyImage: payload.specialtyImage || existingSpecialty.specialtyImage,
     },
   });

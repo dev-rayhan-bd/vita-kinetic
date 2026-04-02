@@ -487,6 +487,7 @@ const getNearbyGymsFromDbAndApify = async ({
       reviewsCount: gym.reviewsCount,
       imageUrl: gym.imageUrl,
       openingHours: gym.openingHours,
+      trainers: trainers.length > 0 ? trainers : null,
     };
   });
 

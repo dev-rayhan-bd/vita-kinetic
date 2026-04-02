@@ -5,6 +5,7 @@ import { specialtiesService } from './specialties.service';
 import AppError from '../../errors/AppError';
 import { deleteFileFromSpace, uploadFileToS3 } from '../../utils/deleteImage';
 import { ISearchAndFilterOptions } from '../../interface/pagination.type';
+import prisma from '../../utils/prisma';
 
 const createSpecialties = catchAsync(async (req, res) => {
   const user = req.user as any;
@@ -117,6 +118,19 @@ const deleteSpecialties = catchAsync(async (req, res) => {
   const previousImageUrl = await specialtiesService.getSpecialtiesByIdFromDb(
     req.params.id,
   );
+  // check the specialties not belongs to any trainer before delete
+  const linkedTrainer = await prisma.trainerSpecialty.findFirst({
+    where: {
+      specialtyId: req.params.id,
+    },
+  });
+
+  if (linkedTrainer) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      'Cannot delete specialty as it is linked to a trainer.',
+    );
+  }
   if (previousImageUrl?.specialtyImage) {
     await deleteFileFromSpace(previousImageUrl.specialtyImage);
   }
