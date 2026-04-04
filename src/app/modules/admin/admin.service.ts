@@ -241,10 +241,20 @@ const getDashboardStatsFromDb = async (
     });
   });
 
+  // Total visitors (all time or filtered by usersYear if provided)
+  const totalVisitors = await prisma.websiteVisitor.count({
+    where: {
+      ...(targetUsersYear
+        ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
+        : {}),
+    },
+  });
+
   return {
     totalUsers,
     totalTrainers,
     totalProducts,
+    totalVisitors,
     totalEarnings: totalEarnings._sum.paymentAmount || 0,
     earningGrowth: monthsEarnings.map(m => ({
       label: m.label,
@@ -527,8 +537,7 @@ const getAllTrainersFromDb = async (
       some: {
         ...(filterQuery.trainers?.some || {}),
         orgName: {
-          contains: options.certification,
-          mode: 'insensitive' as const,
+          hasSome: [options.certification],
         },
       },
     };
@@ -608,9 +617,15 @@ const getAllTrainersFromDb = async (
           userId: true,
           specialtyId: true,
           portfolio: true,
-          certifications: true,
-          orgName: true,
-          credentialNo: true,
+          certifications: {
+            select: {
+              id: true,
+              certificationUrl: true,
+              orgName: true,
+              credentialNo: true,
+              acceptance: true,
+            },
+          },
           experienceYears: true,
           views: true,
           createdAt: true,
@@ -640,6 +655,25 @@ const getAllTrainersFromDb = async (
     },
   });
 
+  // Get total revenue for each trainer from orders
+  const trainerIds = result.flatMap(user => user.trainers.map(t => t.userId));
+  const trainerRevenues = await prisma.order.groupBy({
+    by: ['trainerId'],
+    _sum: {
+      totalPrice: true,
+    },
+    where: {
+      trainerId: { in: trainerIds },
+      paymentStatus: { in: [PaymentStatus.COMPLETED, PaymentStatus.EXPIRED] },
+      status: { not: 'CANCELLED' }, // Exclude cancelled orders
+    },
+  });
+
+  // Create a map for quick lookup
+  const revenueMap = new Map(
+    trainerRevenues.map(tr => [tr.trainerId, tr._sum.totalPrice || 0])
+  );
+
   // Flatten the result to include user info with their trainer profiles
   const trainers = result.flatMap(user =>
     user.trainers.map(trainer => ({
@@ -654,8 +688,6 @@ const getAllTrainersFromDb = async (
       specialtyId: trainer.specialtyId,
       portfolio: trainer.portfolio,
       certifications: trainer.certifications,
-      orgName: trainer.orgName,
-      credentialNo: trainer.credentialNo,
       experienceYears: trainer.experienceYears,
       viewCount: trainer.views,
       specialty: trainer.trainerSpecialties.map(ts => ts.specialty),
@@ -665,6 +697,7 @@ const getAllTrainersFromDb = async (
         plan: user.isSubscribed ? user.subscriptionPlan : 'FREE',
         subscriptionEnd: user.subscriptionEnd,
       },
+      totalRevenue: revenueMap.get(user.id) || 0,
       createdAt: trainer.createdAt,
       updatedAt: trainer.updatedAt,
     })),
@@ -1014,8 +1047,16 @@ const getAllProductsFromDb = async (
             select: {
               id: true,
               userId: true,
-              orgName: true,
               experienceYears: true,
+              certifications: {
+                select: {
+                  id: true,
+                  certificationUrl: true,
+                  orgName: true,
+                  credentialNo: true,
+                  acceptance: true,
+                },
+              },
               trainerSpecialties: {
                 select: {
                   specialty: {
@@ -1061,7 +1102,7 @@ const getAllProductsFromDb = async (
         trainerName: product.user.fullName,
         trainerEmail: product.user.email,
         trainerImage: product.user.image,
-        organizationName: trainer?.orgName,
+        certifications: trainer?.certifications || [],
         experienceYears: trainer?.experienceYears,
         specialty: trainer?.trainerSpecialties?.map(ts => ts.specialty) || [],
       },

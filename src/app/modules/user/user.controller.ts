@@ -119,7 +119,7 @@ const updateTrainerProfile = catchAsync(async (req, res) => {
     // Delete previous certification documents from DigitalOcean Spaces only if new ones are uploaded
     if (previousFileUrls.certifications && certificationFiles) {
       for (const certification of previousFileUrls.certifications) {
-        await deleteFileFromSpace(certification);
+        await deleteFileFromSpace(certification.certificationUrl);
       }
     }
 
@@ -131,21 +131,30 @@ const updateTrainerProfile = catchAsync(async (req, res) => {
     }
 
     // Upload new certification files
-    const certificationUrls = [];
+    const certificationUrls: string[] = [];
     if (certificationFiles) {
-      const url = await uploadFileToS3(certificationFiles, 'trainer-certifications');
-      certificationUrls.push(url);
+      const uploadedFile = await uploadFileToS3(certificationFiles, 'trainer-certifications');
+      certificationUrls.push((uploadedFile as any).url || uploadedFile);
     }
 
     // Upload new portfolio files
-    const portfolioUrls = [];
+    const portfolioUrls: string[] = [];
     if (portfolioFiles) {
-      const url = await uploadFileToS3(portfolioFiles, 'trainer-portfolio');
-      portfolioUrls.push(url);
+      const uploadedFile = await uploadFileToS3(portfolioFiles, 'trainer-portfolio');
+      portfolioUrls.push((uploadedFile as any).url || uploadedFile);
+    }
+
+    // Merge certification URLs with certification data in request body
+    if (certificationUrls.length > 0 && req.body.certifications) {
+      req.body.certifications = req.body.certifications.map(
+        (cert: any, index: number) => ({
+          ...cert,
+          certificationUrl: certificationUrls[index] || cert.certificationUrl,
+        })
+      );
     }
 
     fileUrl = {
-      certifications: certificationUrls.length > 0 ? certificationUrls : null,
       portfolio: portfolioUrls.length > 0 ? portfolioUrls : null,
     };
   }

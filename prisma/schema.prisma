@@ -87,6 +87,8 @@ model User {
   favoriteGyms               FavoriteGyms[]
   customPricings             CustomPricing[]
   disclaimers                Disclaimer[]
+  websiteVisitors            WebsiteVisitor[]
+  trainerCertifications      TrainerCertification[]
 
   @@map("users")
 }
@@ -107,21 +109,19 @@ model Admin {
 }
 
 model Trainer {
-  id              String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId          String   @unique @db.ObjectId
-  specialtyId     String?  @db.ObjectId
-  portfolio       String[]
-  certifications  String[]
-  orgName         String?
-  credentialNo    String?
-  gymId           String?  @db.ObjectId
-  experienceYears Int
-  totalReferrals  Int      @default(0)
-  views           Int      @default(0)
-  ratingCount     Int      @default(0)
-  avgRating       Float    @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId                String   @unique @db.ObjectId
+  specialtyId           String?  @db.ObjectId
+  portfolio             String[]
+  gymId                 String?  @db.ObjectId
+  certificationVerified Boolean  @default(false)
+  experienceYears       Int
+  totalReferrals        Int      @default(0)
+  views                 Int      @default(0)
+  ratingCount           Int      @default(0)
+  avgRating             Float    @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   // Relationships
   user                            User                             @relation(fields: [userId], references: [id])
@@ -133,6 +133,7 @@ model Trainer {
   orders                          Order[]
   trainerReplies                  TrainerReply[]
   gym                             Gym?                             @relation(fields: [gymId], references: [id])
+  certifications                  TrainerCertification[]
 
   @@map("trainers")
 }
@@ -196,6 +197,24 @@ model TrainerSpecialty {
 
   @@unique([trainerId, specialtyId])
   @@map("trainer_specialties")
+}
+
+model TrainerCertification {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  trainerId        String   @db.ObjectId
+  userId           String   @db.ObjectId
+  certificationUrl String
+  orgName          String
+  credentialNo     String
+  acceptance       Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relationships
+  trainer Trainer @relation(fields: [trainerId], references: [userId])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@map("trainer_certifications")
 }
 
 model referralRewardSettings {
@@ -961,6 +980,28 @@ model FoundingTeam {
   user User @relation(fields: [userId], references: [id])
 
   @@map("founding_team")
+}
+
+model WebsiteVisitor {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId     String?  @db.ObjectId
+  ipAddress  String?
+  userAgent  String?
+  referrer   String?
+  page       String?
+  deviceType String? // mobile, tablet, desktop
+  country    String?
+  city       String?
+  isBot      Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relationships
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("website_visitors")
 }
 
 enum UserRoleEnum {

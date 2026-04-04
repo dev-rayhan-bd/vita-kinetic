@@ -42,7 +42,8 @@ const createSubscriptionPricingRuleIntoDb = async (
   }
 
   // Check for overlapping date ranges with existing rules of same type
-  if (data.type === PricingRuleType.TIME_BASED && data.startDate && data.endDate) {
+  // This applies to all rule types - allow multiple rules of same type if dates don't overlap
+  if (data.startDate && data.endDate) {
     const newStartDate = new Date(data.startDate);
     const newEndDate = new Date(data.endDate);
 
@@ -65,23 +66,7 @@ const createSubscriptionPricingRuleIntoDb = async (
     if (hasOverlap) {
       throw new AppError(
         httpStatus.BAD_REQUEST,
-        `A TIME_BASED pricing rule of type ${data.type} already exists for this subscription offer with overlapping date range. Please choose a different time frame.`,
-      );
-    }
-  } else if (data.type !== PricingRuleType.TIME_BASED) {
-    // For non-TIME_BASED rules (FIRST_COME, SPECIFIC_TRAINER, REFERRAL), only one active rule allowed per offer
-    const existingRules = await prisma.subscriptionPricingRule.findMany({
-      where: {
-        subscriptionOfferId: data.subscriptionOfferId,
-        type: data.type,
-        isActive: true,
-      },
-    });
-
-    if (existingRules.length > 0) {
-      throw new AppError(
-        httpStatus.BAD_REQUEST,
-        `An active pricing rule of type ${data.type} already exists for this subscription offer. Please deactivate the existing rule before creating a new one of the same type.`,
+        `A pricing rule of type ${data.type} already exists for this subscription offer with overlapping date range. Please choose a different time frame.`,
       );
     }
   }

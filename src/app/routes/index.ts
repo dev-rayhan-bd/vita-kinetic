@@ -38,6 +38,7 @@ import { ordersRoutes } from '../modules/orders/orders.routes';
 import { disclaimerRoutes } from '../modules/disclaimer/disclaimer.routes';
 import { NotificationRoutes } from '../modules/notification/notification.routes';
 import { paymentRoutes } from '../modules/payment/payment.routes';
+import { visitorRoutes } from '../modules/visitor/visitor.routes';
 
 const router = express.Router();
 
@@ -202,6 +203,10 @@ const moduleRoutes = [
   {
     path: '/subscription-admin-overrides',
     route: subscriptionAdminOverrideRoutes,
+  },
+  {
+    path: '/visitors',
+    route: visitorRoutes,
   },
 ];
 

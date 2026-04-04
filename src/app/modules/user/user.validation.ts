@@ -64,15 +64,22 @@ const updateTrainerProfileSchema = z.object({
           }),
         )
         .optional(),
-      orgName: z
-        .string({
-          required_error: 'Organization name is required!',
-        })
-        .optional(),
-      credentialNo: z
-        .string({
-          required_error: 'Credential number is required!',
-        })
+      certifications: z
+        .array(
+          z.object({
+            orgName: z
+              .string({
+                required_error: 'Organization name is required!',
+              })
+              .min(1, 'Organization name cannot be empty!'),
+            credentialNo: z
+              .string({
+                required_error: 'Credential number is required!',
+              })
+              .min(1, 'Credential number cannot be empty!'),
+            acceptance: z.boolean().optional().default(false),
+          }),
+        )
         .optional(),
       gymName: z
         .string({
@@ -106,9 +113,17 @@ const updateTrainerProfileSchema = z.object({
       const hasLongitude = data.longitude !== undefined;
 
       const hasAnyGymField =
-        hasGymName || hasGymAddress || hasGooglePlaceId || hasLatitude || hasLongitude;
+        hasGymName ||
+        hasGymAddress ||
+        hasGooglePlaceId ||
+        hasLatitude ||
+        hasLongitude;
       const hasAllGymFields =
-        hasGymName && hasGymAddress && hasGooglePlaceId && hasLatitude && hasLongitude;
+        hasGymName &&
+        hasGymAddress &&
+        hasGooglePlaceId &&
+        hasLatitude &&
+        hasLongitude;
 
       if (hasAnyGymField && !hasAllGymFields) {
         ctx.addIssue({

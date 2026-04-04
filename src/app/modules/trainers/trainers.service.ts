@@ -1,6 +1,12 @@
 import { TrainerSpecialty } from './../../../../node_modules/.prisma/client/index.d';
 import prisma from '../../utils/prisma';
-import { UserRoleEnum, UserStatus, PaymentStatus, OrderStatus, ProductStatus } from '@prisma/client';
+import {
+  UserRoleEnum,
+  UserStatus,
+  PaymentStatus,
+  OrderStatus,
+  ProductStatus,
+} from '@prisma/client';
 import AppError from '../../errors/AppError';
 import httpStatus from 'http-status';
 import { ISearchAndFilterOptions } from '../../interface/pagination.type';
@@ -91,7 +97,8 @@ const getTrainersListFromDb = async (
         trainerSpecialties: {
           some: {
             specialty: {
-              specialtyName: options.specialtyName || options.trainerSpecialties,
+              specialtyName:
+                options.specialtyName || options.trainerSpecialties,
             },
           },
         },
@@ -105,9 +112,13 @@ const getTrainersListFromDb = async (
       ...(whereClause.trainers || {}),
       some: {
         ...(whereClause.trainers?.some || {}),
-        orgName: {
-          contains: options.certification,
-          mode: 'insensitive' as const,
+        certifications: {
+          some: {
+            orgName: {
+              contains: options.certification,
+              mode: 'insensitive' as const,
+            },
+          },
         },
       },
     };
@@ -162,7 +173,15 @@ const getTrainersListFromDb = async (
               serviceType: true,
             },
           },
-
+          certifications: {
+            select: {
+              id: true,
+              certificationUrl: true,
+              orgName: true,
+              credentialNo: true,
+              acceptance: true,
+            },
+          },
           gym: {
             select: {
               gymName: true,
@@ -172,7 +191,7 @@ const getTrainersListFromDb = async (
               longitude: true,
               googlePlaceId: true,
             },
-          }
+          },
         },
       },
       socialAccounts: {
@@ -190,7 +209,11 @@ const getTrainersListFromDb = async (
   const userLatitude = options?.latitude ? Number(options.latitude) : null;
   const userLongitude = options?.longitude ? Number(options.longitude) : null;
   const radiusInKm = Number(options?.distanceInKm || 50); // Default 50km
-  const hasLocationFilter = userLatitude !== null && userLongitude !== null && !isNaN(userLatitude) && !isNaN(userLongitude);
+  const hasLocationFilter =
+    userLatitude !== null &&
+    userLongitude !== null &&
+    !isNaN(userLatitude) &&
+    !isNaN(userLongitude);
 
   let filteredTrainers: any[] = allTrainers;
 
@@ -239,29 +262,29 @@ const getTrainersListFromDb = async (
       bio: user.bio,
       phoneNumber: user.phoneNumber,
       address: user.address,
-      distance: hasLocationFilter ? ((user as any).distance)?.toFixed(2) || null : null,
+      distance: hasLocationFilter
+        ? (user as any).distance?.toFixed(2) || null
+        : null,
       experienceYears: trainer?.experienceYears,
       avgRating: trainer?.avgRating,
       ratingCount: trainer?.ratingCount,
       totalReferrals: trainer?.totalReferrals,
       views: trainer?.views,
-      orgName: trainer.orgName,
-      credentialNo: trainer.credentialNo,
+      certifications: trainer?.certifications,
       gym: {
-      gymName: trainer?.gym?.gymName,
-      gymAddress: trainer?.gym?.gymAddress,
-      imageUrl: trainer?.gym?.imageUrl,
-      latitude: trainer?.gym?.latitude,
-      longitude: trainer?.gym?.longitude,
-      googlePlaceId: trainer?.gym?.googlePlaceId,
-    },
+        gymName: trainer?.gym?.gymName,
+        gymAddress: trainer?.gym?.gymAddress,
+        imageUrl: trainer?.gym?.imageUrl,
+        latitude: trainer?.gym?.latitude,
+        longitude: trainer?.gym?.longitude,
+        googlePlaceId: trainer?.gym?.googlePlaceId,
+      },
       specialty: trainer?.trainerSpecialties.map((ts: any) => ({
         id: ts.specialty.id,
         specialtyName: ts.specialty.specialtyName,
       })),
       serviceTypes: serviceTypes || [],
       portfolio: trainer?.portfolio || [],
-      certifications: trainer?.certifications || [],
       socialAccounts: user.socialAccounts || [],
     };
   });
@@ -280,8 +303,9 @@ const getTrainersListFromDb = async (
 };
 
 const getTrainersByIdFromDb = async (
-  // userId: string, 
-  trainersId: string) => {
+  // userId: string,
+  trainersId: string,
+) => {
   const result = await prisma.trainer.findUnique({
     where: {
       userId: trainersId,
@@ -302,7 +326,7 @@ const getTrainersByIdFromDb = async (
               platformType: true,
               platformUrl: true,
             },
-          }
+          },
         },
       },
       trainerSpecialties: {
@@ -324,10 +348,17 @@ const getTrainersByIdFromDb = async (
           longitude: true,
           googlePlaceId: true,
         },
-      
-    }
+      },
+      certifications: {
+        select: {
+          id: true,
+          certificationUrl: true,
+          orgName: true,
+          credentialNo: true,
+          acceptance: true,
+        },
+      },
     },
-    
   });
   if (!result) {
     throw new AppError(httpStatus.NOT_FOUND, 'trainers not found');
@@ -344,7 +375,6 @@ const getTrainersByIdFromDb = async (
       },
     },
   });
-  
 
   return {
     id: result.user.id,
@@ -369,8 +399,7 @@ const getTrainersByIdFromDb = async (
     ratingCount: result.ratingCount,
     totalReferrals: result.totalReferrals,
     views: updated.views,
-    organizationName: result.orgName,
-    credentialNumber: result.credentialNo,
+    certifications: result.certifications,
     specialty: result.trainerSpecialties.map(ts => ({
       id: ts.specialty.id,
       specialtyName: ts.specialty.specialtyName,
@@ -380,7 +409,6 @@ const getTrainersByIdFromDb = async (
       serviceName: tst.serviceType.serviceName,
     })),
     portfolio: result.portfolio,
-    certifications: result.certifications,
     socialAccounts: result.user.socialAccounts || [],
   };
 };
@@ -448,7 +476,8 @@ const getMemberListFromDb = async (
         trainerSpecialties: {
           some: {
             specialty: {
-              specialtyName: options.specialtyName || options.trainerSpecialties,
+              specialtyName:
+                options.specialtyName || options.trainerSpecialties,
             },
           },
         },
@@ -504,7 +533,11 @@ const getMemberListFromDb = async (
   const userLatitude = options?.latitude ? Number(options.latitude) : null;
   const userLongitude = options?.longitude ? Number(options.longitude) : null;
   const radiusInKm = Number(options?.distanceInKm || 50); // Default 50km
-  const hasLocationFilter = userLatitude !== null && userLongitude !== null && !isNaN(userLatitude) && !isNaN(userLongitude);
+  const hasLocationFilter =
+    userLatitude !== null &&
+    userLongitude !== null &&
+    !isNaN(userLatitude) &&
+    !isNaN(userLongitude);
 
   let filteredTrainers: any[] = allTrainers;
 
@@ -552,7 +585,9 @@ const getMemberListFromDb = async (
       bio: user.bio,
       phoneNumber: user.phoneNumber,
       address: user.address,
-      distance: hasLocationFilter ? ((user as any).distance)?.toFixed(2) || null : null,
+      distance: hasLocationFilter
+        ? (user as any).distance?.toFixed(2) || null
+        : null,
       experienceYears: trainer?.experienceYears,
       avgRating: trainer?.avgRating,
       ratingCount: trainer?.ratingCount,
@@ -645,10 +680,23 @@ const getTrainerEarningsFromDb = async (
     previousYearTotal > 0
       ? ((totalRevenue - previousYearTotal) / previousYearTotal) * 100
       : totalRevenue > 0
-      ? 100
-      : 0;
+        ? 100
+        : 0;
 
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
 
   const q1 = monthlyRevenue[0] + monthlyRevenue[1] + monthlyRevenue[2];
   const q2 = monthlyRevenue[3] + monthlyRevenue[4] + monthlyRevenue[5];
@@ -709,22 +757,24 @@ const getTrainerRecentTransactionsFromDb = async (trainerId: string) => {
     },
   });
 
-  // Format transactions 
-   const formattedTransactions = transactions.map((tx: typeof transactions[0]) => ({
-    id: tx.id,
-    totalPrice: Number(tx.totalPrice.toFixed(2)),
-    createdAt: tx.createdAt,
-    customer: {
-      id: tx.user.id,
-      fullName: tx.user.fullName,
-      email: tx.user.email,
-      image: tx.user.image,
-    },
-    product: {
-      id: tx.product.id,
-      productName: tx.product.productName,
-    },
-  }));
+  // Format transactions
+  const formattedTransactions = transactions.map(
+    (tx: (typeof transactions)[0]) => ({
+      id: tx.id,
+      totalPrice: Number(tx.totalPrice.toFixed(2)),
+      createdAt: tx.createdAt,
+      customer: {
+        id: tx.user.id,
+        fullName: tx.user.fullName,
+        email: tx.user.email,
+        image: tx.user.image,
+      },
+      product: {
+        id: tx.product.id,
+        productName: tx.product.productName,
+      },
+    }),
+  );
 
   return formattedTransactions;
 };
@@ -750,12 +800,12 @@ const getTrainerDashboardFromDb = async (trainerId: string) => {
     (sum: number, p: any) => sum + (p.capacity || 0),
     0,
   );
-  
+
   const activeClients = trainerProducts.reduce(
     (sum: number, p: any) => sum + (p.totalPurchased || 0),
     0,
   );
-  
+
   const spotsRemaining = totalCapacity - activeClients;
 
   // Calculate total weeks across all products
@@ -819,8 +869,8 @@ const getTrainerDashboardFromDb = async (trainerId: string) => {
     lastMonthRevenue > 0
       ? ((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100
       : thisMonthRevenue > 0
-      ? 100
-      : 0;
+        ? 100
+        : 0;
 
   // Get trainer rating data
   const trainerData = await prisma.trainer.findUnique({

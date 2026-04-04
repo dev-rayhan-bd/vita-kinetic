@@ -247,6 +247,11 @@ const getProductListFromDb = async (
     }
   });
 
+  // Calculate top selling product within the filtered result set (trainer-specific if trainerId is provided)
+  const maxTotalPurchased = result.length > 0 
+    ? Math.max(...result.map(p => p.totalPurchased)) 
+    : 0;
+
   // Flatten the response data
   const flattenedResult = result.map(product => {
     // const trainer = product.user?.trainers?.[0];
@@ -268,6 +273,7 @@ const getProductListFromDb = async (
       originalPrice: product.price,
       discountEndDate: activeCustomPricing?.endDate || null,
       customPricingLimit: activeCustomPricing?.limit || null,
+      topSellingProduct: product.totalPurchased === maxTotalPurchased && maxTotalPurchased > 0,
     };
   });
 
@@ -298,8 +304,6 @@ const getProductsByTrainerFromDb = async (
   // 2️⃣ Use the existing getProductListFromDb with trainerId filter
   return await getProductListFromDb(normalizedOptions);
 }
-
-
 
 
 

@@ -312,10 +312,16 @@ const getMyTrainerProfileFromDB = async (id: string) => {
       id: true,
       specialtyId: true,
       experienceYears: true,
-      certifications: true,
       portfolio: true,
-      orgName: true,
-      credentialNo: true,
+      certifications: {
+        select: {
+          id: true,
+          certificationUrl: true,
+          orgName: true,
+          credentialNo: true,
+          acceptance: true,
+        },
+      },
       trainerSpecialties: {
         select: {
           specialty: {
@@ -398,8 +404,6 @@ const getMyTrainerProfileFromDB = async (id: string) => {
     })),
     onBoarding: Profile.user.onBoarding,
     stripeAccountId: Profile.user.stripeAccountId,
-    organizationName: Profile.orgName,
-    credentialNumber: Profile.credentialNo,
     referralCode: Profile.user.referrals[0]?.referralCode || null, // assuming one referral code per user
     gymName: Profile.gym?.gymName || null,
     gymAddress: Profile.gym?.gymAddress || null,
@@ -502,8 +506,12 @@ const updateTrainerProfileIntoDB = async (
     trainerSpecialty?: string[];
     experienceYears?: number;
     trainerServiceType?: string[];
-    orgName?: string;
-    credentialNo?: string;
+    certifications?: Array<{
+      certificationUrl: string;
+      orgName: string;
+      credentialNo: string;
+      acceptance?: boolean;
+    }>;
     gymName?: string;
     gymAddress?: string;
     googlePlaceId?: string;
@@ -511,7 +519,6 @@ const updateTrainerProfileIntoDB = async (
     longitude?: number;
   },
   fileUrl: {
-    certifications?: string[];
     portfolio?: string[];
   },
 ) => {
@@ -531,15 +538,6 @@ const updateTrainerProfileIntoDB = async (
   const updateData: any = {
     ...(payload.experienceYears && {
       experienceYears: payload.experienceYears,
-    }),
-    ...(payload.orgName && {
-      orgName: payload.orgName,
-    }),
-    ...(payload.credentialNo && {
-      credentialNo: payload.credentialNo,
-    }),
-    ...(fileUrl?.certifications && {
-      certifications: fileUrl.certifications,
     }),
     ...(fileUrl?.portfolio && {
       portfolio: fileUrl.portfolio,
@@ -611,6 +609,7 @@ const updateTrainerProfileIntoDB = async (
             serviceType: true,
           },
         },
+        certifications: true,
         gym: true,
       },
     });
@@ -630,7 +629,7 @@ const updateTrainerProfileIntoDB = async (
         })),
       });
     }
-    // 5️⃣ update specialties mapping if provided
+    // 5️⃣ Update specialties mapping if provided
     if (payload.trainerSpecialty && payload.trainerSpecialty.length > 0) {
       // Remove old mappings
       await tx.trainerSpecialty.deleteMany({
@@ -641,6 +640,26 @@ const updateTrainerProfileIntoDB = async (
         data: payload.trainerSpecialty.map(specialtyId => ({
           trainerId: existingTrainer.userId,
           specialtyId,
+        })),
+      });
+    }
+
+    // 6️⃣ Update certifications if provided
+    if (payload.certifications && payload.certifications.length > 0) {
+      // Remove old certifications
+      await tx.trainerCertification.deleteMany({
+        where: { trainerId: existingTrainer.userId },
+      });
+
+      // Create new certifications
+      await tx.trainerCertification.createMany({
+        data: payload.certifications.map(cert => ({
+          trainerId: existingTrainer.userId,
+          userId,
+          certificationUrl: cert.certificationUrl,
+          orgName: cert.orgName,
+          credentialNo: cert.credentialNo,
+          acceptance: cert.acceptance ?? false,
         })),
       });
     }
@@ -1125,43 +1144,83 @@ const trainerRegisterUserIntoDB = async (
     trainerSpecialty: string[];
     experienceYears: number;
     trainerServiceType: string[];
+    certifications?: Array<{
+      certificationUrl: string;
+      orgName: string;
+      credentialNo: string;
+      acceptance?: boolean;
+    }>;
   },
   fileUrl: string,
 ) => {
-  // 1. Check if user already exists
+  // 1. Check if user exists
   const existingUser = await prisma.user.findUnique({
     where: { id: userId },
   });
   if (!existingUser) {
     throw new AppError(httpStatus.NOT_FOUND, 'User not found!');
   }
-  // 2. Update user to trainer
-  const updatedUser = await prisma.trainer.create({
-    data: {
-      userId: userId,
-      experienceYears: payload.experienceYears,
-      certifications: [fileUrl],
-    },
+
+  // 2. Create trainer profile with transaction for atomicity
+  const trainerProfile = await prisma.$transaction(async tx => {
+    const trainer = await tx.trainer.create({
+      data: {
+        userId: userId,
+        experienceYears: payload.experienceYears,
+      },
+    });
+
+    // 3. Create service types
+    if (payload.trainerServiceType && payload.trainerServiceType.length > 0) {
+      await tx.trainerServiceType.createMany({
+        data: payload.trainerServiceType.map(serviceTypeId => ({
+          trainerId: trainer.userId,
+          serviceTypeId,
+        })),
+      });
+    }
+
+    // 4. Create specialties
+    if (payload.trainerSpecialty && payload.trainerSpecialty.length > 0) {
+      await tx.trainerSpecialty.createMany({
+        data: payload.trainerSpecialty.map(specialtyId => ({
+          trainerId: trainer.userId,
+          specialtyId,
+        })),
+      });
+    }
+
+    // 5. Create certification(s)
+    if (payload.certifications && payload.certifications.length > 0) {
+      await tx.trainerCertification.createMany({
+        data: payload.certifications.map(cert => ({
+          trainerId: trainer.userId,
+          userId,
+          certificationUrl: cert.certificationUrl,
+          orgName: cert.orgName,
+          credentialNo: cert.credentialNo,
+          acceptance: cert.acceptance ?? false,
+        })),
+      });
+    } else if (fileUrl) {
+      // Fallback: if no certifications provided but fileUrl exists
+      await tx.trainerCertification.create({
+        data: {
+          trainerId: trainer.userId,
+          userId,
+          certificationUrl: fileUrl,
+          orgName: 'Pending',
+          credentialNo: 'Pending',
+          acceptance: false,
+        },
+      });
+    }
+
+    return trainer;
   });
-  if (updatedUser) {
-    await prisma.trainerServiceType.createMany({
-      data: payload.trainerServiceType.map(serviceType => ({
-        trainerId: updatedUser.userId,
-        serviceTypeId: serviceType,
-      })),
-    });
-    await prisma.trainerSpecialty.createMany({
-      data: payload.trainerSpecialty.map(specialty => ({
-        trainerId: updatedUser.userId,
-        specialtyId: specialty,
-      })),
-    });
-  }
-  if (!updatedUser) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'Trainer not created!');
-  }
-  // 3. Return updated trainer profile after checking
-  const trainerProfile = await prisma.user.findUnique({
+
+  // 6. Return complete trainer profile
+  const result = await prisma.user.findUnique({
     where: { id: userId },
     include: {
       trainers: {
@@ -1186,11 +1245,13 @@ const trainerRegisterUserIntoDB = async (
               },
             },
           },
+          certifications: true,
         },
       },
     },
   });
-  return trainerProfile;
+
+  return result;
 };
 
 const getUserProfileImageForDelete = async (userId: string) => {
