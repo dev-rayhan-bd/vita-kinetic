@@ -313,6 +313,7 @@ const getMyTrainerProfileFromDB = async (id: string) => {
       specialtyId: true,
       experienceYears: true,
       portfolio: true,
+      verifiedBadge: true,
       certifications: {
         select: {
           id: true,
@@ -392,6 +393,7 @@ const getMyTrainerProfileFromDB = async (id: string) => {
     id: Profile.id,
     // specialtyId: Profile.specialtyId,
     experienceYears: Profile.experienceYears,
+    verifiedBadge: Profile.verifiedBadge,
     certifications: Profile.certifications,
     portfolio: Profile.portfolio,
     specialtyName: Profile.trainerSpecialties.map(ts => ({
@@ -609,7 +611,6 @@ const updateTrainerProfileIntoDB = async (
             serviceType: true,
           },
         },
-        certifications: true,
         gym: true,
       },
     });
@@ -646,25 +647,59 @@ const updateTrainerProfileIntoDB = async (
 
     // 6️⃣ Update certifications if provided
     if (payload.certifications && payload.certifications.length > 0) {
+      // Filter out certifications without URLs
+      const validCertifications = payload.certifications.filter(
+        cert => cert.certificationUrl && cert.certificationUrl.trim().length > 0
+      );
+
       // Remove old certifications
       await tx.trainerCertification.deleteMany({
         where: { trainerId: existingTrainer.userId },
       });
 
-      // Create new certifications
-      await tx.trainerCertification.createMany({
-        data: payload.certifications.map(cert => ({
-          trainerId: existingTrainer.userId,
-          userId,
-          certificationUrl: cert.certificationUrl,
-          orgName: cert.orgName,
-          credentialNo: cert.credentialNo,
-          acceptance: cert.acceptance ?? false,
-        })),
-      });
+      // Create new certifications only if valid ones exist
+      if (validCertifications.length > 0) {
+        await tx.trainerCertification.createMany({
+          data: validCertifications.map(cert => ({
+            trainerId: existingTrainer.userId,
+            userId,
+            certificationUrl: cert.certificationUrl,
+            orgName: cert.orgName,
+            credentialNo: cert.credentialNo,
+            acceptance: cert.acceptance ?? false,
+          })),
+        });
+      }
     }
 
-    return updatedTrainer;
+    // Fetch complete trainer profile with all relations
+    const completeTrainer = await tx.trainer.findUnique({
+      where: { userId: existingTrainer.userId },
+      include: {
+        user: true,
+        gym: true,
+        trainerSpecialties: {
+          include: {
+            specialty: true,
+          },
+        },
+        trainerServiceTypes: {
+          include: {
+            serviceType: true,
+          },
+        },
+      },
+    });
+
+    // Fetch certifications separately
+    const certifications = await tx.trainerCertification.findMany({
+      where: { trainerId: existingTrainer.userId },
+    });
+
+    return {
+      ...completeTrainer,
+      certifications,
+    };
   });
 
   await notificationService.sendNotification(

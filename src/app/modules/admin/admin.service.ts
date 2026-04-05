@@ -1,4 +1,3 @@
-import prisma from '../../utils/prisma';
 import { UserRoleEnum, UserStatus, PaymentStatus } from '@prisma/client';
 import AppError from '../../errors/AppError';
 import httpStatus from 'http-status';
@@ -18,6 +17,7 @@ import {
 import { notificationService } from '../notification/notification.service';
 import admin from '../../utils/firebase';
 import { stat } from 'fs';
+import prisma from '../../utils/prisma';
 
 const getDashboardStatsFromDb = async (
   userId: string,
@@ -231,7 +231,9 @@ const getDashboardStatsFromDb = async (
         u =>
           u.createdAt.getFullYear() === month.year &&
           u.createdAt.getMonth() === month.month &&
-          u.role === role && u.isVerified === true && u.isProfileComplete === true
+          u.role === role &&
+          u.isVerified === true &&
+          u.isProfileComplete === true,
       ).length;
       userGrowthByMonth.push({
         month: month.label,
@@ -305,7 +307,7 @@ const getAllUsersFromDb = async (
         mode: 'insensitive' as const,
       },
     }),
-    ...(options.role && { 
+    ...(options.role && {
       role: options.role,
       ...(options.role === UserRoleEnum.TRAINER && { isProfileComplete: true }),
     }),
@@ -324,7 +326,6 @@ const getAllUsersFromDb = async (
   //   dateField: 'createdAt',
   // });
 
-
   // Base query for BUYER role users
   const baseQuery = {
     // role: UserRoleEnum.MEMBER,
@@ -334,7 +335,7 @@ const getAllUsersFromDb = async (
     isProfileComplete: true,
     NOT: {
       role: {
-      in: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN],
+        in: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN],
       },
     },
     // status: { not: UserStatus.PENDING },
@@ -476,7 +477,8 @@ const getAllTrainersFromDb = async (
 
   if (options.isProfileComplete !== undefined) {
     filterQuery.isProfileComplete =
-      options.isProfileComplete === 'false' || options.isProfileComplete === false
+      options.isProfileComplete === 'false' ||
+      options.isProfileComplete === false
         ? false
         : true;
   }
@@ -499,7 +501,7 @@ const getAllTrainersFromDb = async (
     if (options.maxViews !== undefined) {
       viewFilter.lte = Number(options.maxViews);
     }
-    
+
     // Use 'some' to find trainers with matching view count
     filterQuery.trainers = {
       ...(filterQuery.trainers || {}),
@@ -566,7 +568,9 @@ const getAllTrainersFromDb = async (
     ...(options.searchTerm ? {} : { trainers: { some: {} } }), // Only require trainers exist if no search
     // Exclude super admins
     NOT: {
-      role: { in: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN, UserRoleEnum.MEMBER] },
+      role: {
+        in: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN, UserRoleEnum.MEMBER],
+      },
     },
   };
 
@@ -671,7 +675,7 @@ const getAllTrainersFromDb = async (
 
   // Create a map for quick lookup
   const revenueMap = new Map(
-    trainerRevenues.map(tr => [tr.trainerId, tr._sum.totalPrice || 0])
+    trainerRevenues.map(tr => [tr.trainerId, tr._sum.totalPrice || 0]),
   );
 
   // Flatten the result to include user info with their trainer profiles
@@ -712,7 +716,7 @@ const getAllPostsFromDb = async (
 ) => {
   // Calculate pagination values
   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
-  
+
   // Build search query for searchable fields
   const searchFields = ['content'];
   const baseSearchQuery = buildSearchQuery({
@@ -774,7 +778,11 @@ const getAllPostsFromDb = async (
         startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         break;
       case 'yesterday':
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+        startDate = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - 1,
+        );
         const endOfYesterday = new Date(
           now.getFullYear(),
           now.getMonth(),
@@ -788,7 +796,11 @@ const getAllPostsFromDb = async (
         };
         break;
       case 'last7days':
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+        startDate = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - 7,
+        );
         break;
       case 'last30days':
         startDate = new Date(
@@ -812,12 +824,7 @@ const getAllPostsFromDb = async (
   }
 
   // Combine all queries
-  const whereQuery = combineQueries(
-    {},
-    searchQuery,
-    filterQuery,
-    dateQuery,
-  );
+  const whereQuery = combineQueries({}, searchQuery, filterQuery, dateQuery);
 
   // Sorting
   const orderBy = getPaginationQuery(sortBy, sortOrder).orderBy;
@@ -1220,6 +1227,92 @@ const updateTrainerStatusIntoDb = async (
   };
 };
 
+const updateTrainerCertificationStatusIntoDb = async (
+  userId: string,
+  trainerId: string,
+  certificationId: string,
+  acceptance: boolean) => {
+  //find the trainer first to ensure the certification belongs to the trainer and also to get the userId for notification
+  const trainer = await prisma.user.findUnique({
+    where: {
+      id: trainerId,
+    },
+    include: {
+      trainers: {
+        select: {
+          id: true,
+          userId: true,
+          specialtyId: true,
+          portfolio: true,
+          certifications: true,
+          experienceYears: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
+    },
+  });
+  if (!trainer) {
+    throw new AppError(httpStatus.NOT_FOUND, 'Trainer not found');
+  }
+
+  console.log('Trainer certifications:', trainer.trainers[0]?.certifications);
+
+  const certification = await prisma.trainerCertification.findUnique({
+    where: {
+      id: certificationId,
+    },
+  });
+  if (!certification) {
+    throw new AppError(httpStatus.NOT_FOUND, 'Certification not found');
+  }
+
+  const updatedCertification = await prisma.trainerCertification.update({
+    where: {
+      id: certificationId,
+    },
+    data: {
+      acceptance: acceptance,
+    },
+  });
+  if (!updatedCertification) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      'Failed to update trainer certification status',
+    );
+  }
+
+  // if any certification is accepted then mark the trainer user as verified, otherwise unverify
+  const trainerCertifications = await prisma.trainerCertification.findMany({
+    where: {
+      trainerId: trainerId,
+    },
+  });
+  const hasAcceptedCertification = trainerCertifications.some(
+    cert => cert.acceptance === true,
+  );
+
+  console.log('hasAcceptedCertification:', hasAcceptedCertification);
+  await prisma.trainer.update({
+    where: {
+      userId: trainerId,
+    },
+    data: {
+      verifiedBadge: hasAcceptedCertification,
+    },
+  });
+  await prisma.trainerCertification.update({
+    where: {
+      id: certificationId,
+    },
+    data: {
+      userId: userId,
+    },
+  });
+
+  return updatedCertification;
+};
+
 const getATrainerFromDb = async (userId: string, trainerId: string) => {
   const result = await prisma.user.findUnique({
     where: {
@@ -1557,6 +1650,7 @@ export const adminService = {
   getAllProductsFromDb,
   updateProductVisibilityIntoDb,
   updateTrainerStatusIntoDb,
+  updateTrainerCertificationStatusIntoDb,
   getATrainerFromDb,
   getAllOrdersFromDb,
   getAOrderFromDb,

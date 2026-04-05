@@ -22,6 +22,17 @@ const updateTrainerStatusSchema = z.object({
   }),
 });
 
+const updateTrainerCertificationStatusSchema = z.object({
+  body: z.object({
+    certificationId: z.string({
+      required_error: 'Certification ID is required',
+    }),
+    acceptance: z.boolean({
+      required_error: 'Acceptance status is required',
+    }),
+  }),
+});
+
 const updateProductVisibilitySchema = z.object({
   body: z.object({
     isActive: z.boolean({
@@ -44,4 +55,5 @@ export const adminValidation = {
   updateTrainerStatusSchema,
   updateProductVisibilitySchema,
   createAdminSchema,
+  updateTrainerCertificationStatusSchema,
 };

@@ -110,21 +110,21 @@ const updateTrainerProfile = catchAsync(async (req, res) => {
   let fileUrl = null;
 
   if (files && files.length > 0) {
-    const certificationFiles = files.find(f => f.fieldname === 'certifications');
-    const portfolioFiles = files.find(f => f.fieldname === 'portfolio');
+    const certificationFiles = files.filter(f => f.fieldname === 'certifications');
+    const portfolioFiles = files.filter(f => f.fieldname === 'portfolio');
 
     // Get existing files for deletion only if new files are uploaded
     const previousFileUrls = await UserServices.getTrainerProfileFilesForDelete(user.id);
 
     // Delete previous certification documents from DigitalOcean Spaces only if new ones are uploaded
-    if (previousFileUrls.certifications && certificationFiles) {
+    if (previousFileUrls.certifications && certificationFiles.length > 0) {
       for (const certification of previousFileUrls.certifications) {
         await deleteFileFromSpace(certification.certificationUrl);
       }
     }
 
     // Delete previous portfolio files from DigitalOcean Spaces only if new ones are uploaded
-    if (previousFileUrls.portfolio && portfolioFiles) {
+    if (previousFileUrls.portfolio && portfolioFiles.length > 0) {
       for (const portfolioFile of previousFileUrls.portfolio) {
         await deleteFileFromSpace(portfolioFile);
       }
@@ -132,16 +132,20 @@ const updateTrainerProfile = catchAsync(async (req, res) => {
 
     // Upload new certification files
     const certificationUrls: string[] = [];
-    if (certificationFiles) {
-      const uploadedFile = await uploadFileToS3(certificationFiles, 'trainer-certifications');
-      certificationUrls.push((uploadedFile as any).url || uploadedFile);
+    if (certificationFiles.length > 0) {
+      for (const file of certificationFiles) {
+        const uploadedFile = await uploadFileToS3(file, 'trainer-certifications');
+        certificationUrls.push((uploadedFile as any).url || uploadedFile);
+      }
     }
 
     // Upload new portfolio files
     const portfolioUrls: string[] = [];
-    if (portfolioFiles) {
-      const uploadedFile = await uploadFileToS3(portfolioFiles, 'trainer-portfolio');
-      portfolioUrls.push((uploadedFile as any).url || uploadedFile);
+    if (portfolioFiles.length > 0) {
+      for (const file of portfolioFiles) {
+        const uploadedFile = await uploadFileToS3(file, 'trainer-portfolio');
+        portfolioUrls.push((uploadedFile as any).url || uploadedFile);
+      }
     }
 
     // Merge certification URLs with certification data in request body

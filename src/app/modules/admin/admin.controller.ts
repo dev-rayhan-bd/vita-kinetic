@@ -107,6 +107,22 @@ const updateTrainerStatus = catchAsync(async (req, res) => {
   });
 });
 
+const updateTrainerCertificationStatus = catchAsync(async (req, res) => {
+  const user = req.user as any;
+  const result = await adminService.updateTrainerCertificationStatusIntoDb(
+    user.id,
+    req.params.id,
+    req.body.certificationId,
+    req.body.acceptance,
+  );
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Trainer certification status updated successfully',
+    data: result,
+  });
+});
+
 const getATrainer  = catchAsync(async (req, res) => {
   const user = req.user as any;
   const result = await adminService.getATrainerFromDb(user.id, req.params.id);
@@ -229,6 +245,7 @@ export const adminController = {
   getAllProducts,
   updateProductVisibility,
   updateTrainerStatus,
+  updateTrainerCertificationStatus,
   getATrainer,
   getAllOrders,
   getAOrder,

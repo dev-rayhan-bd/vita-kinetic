@@ -112,6 +112,7 @@ model Trainer {
   id                    String   @id @default(auto()) @map("_id") @db.ObjectId
   userId                String   @unique @db.ObjectId
   specialtyId           String?  @db.ObjectId
+  verifiedBadge         Boolean  @default(false)
   portfolio             String[]
   gymId                 String?  @db.ObjectId
   certificationVerified Boolean  @default(false)
@@ -202,7 +203,7 @@ model TrainerSpecialty {
 model TrainerCertification {
   id               String   @id @default(auto()) @map("_id") @db.ObjectId
   trainerId        String   @db.ObjectId
-  userId           String   @db.ObjectId
+  userId           String?   @db.ObjectId
   certificationUrl String
   orgName          String
   credentialNo     String
@@ -212,7 +213,7 @@ model TrainerCertification {
 
   // Relationships
   trainer Trainer @relation(fields: [trainerId], references: [userId])
-  user    User    @relation(fields: [userId], references: [id])
+  user    User?    @relation(fields: [userId], references: [id])
 
   @@map("trainer_certifications")
 }

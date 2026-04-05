@@ -270,6 +270,7 @@ const getTrainersListFromDb = async (
       ratingCount: trainer?.ratingCount,
       totalReferrals: trainer?.totalReferrals,
       views: trainer?.views,
+      verifiedBadge: trainer?.verifiedBadge,
       certifications: trainer?.certifications,
       gym: {
         gymName: trainer?.gym?.gymName,
@@ -383,6 +384,7 @@ const getTrainersByIdFromDb = async (
     image: result.user.image,
     bio: result.user.bio,
     isSubscribed: true,
+    verifiedBadge: result.verifiedBadge,
     phoneNumber: result.user.phoneNumber,
     address: result.user.address,
     gym: {
