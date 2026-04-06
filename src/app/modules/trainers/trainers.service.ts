@@ -266,6 +266,7 @@ const getTrainersListFromDb = async (
         ? (user as any).distance?.toFixed(2) || null
         : null,
       experienceYears: trainer?.experienceYears,
+      bookingLink: trainer?.bookingLink,
       avgRating: trainer?.avgRating,
       ratingCount: trainer?.ratingCount,
       totalReferrals: trainer?.totalReferrals,
@@ -387,6 +388,7 @@ const getTrainersByIdFromDb = async (
     verifiedBadge: result.verifiedBadge,
     phoneNumber: result.user.phoneNumber,
     address: result.user.address,
+    bookingLink: result.bookingLink,
     gym: {
       gymName: result.gym?.gymName,
       gymAddress: result.gym?.gymAddress,

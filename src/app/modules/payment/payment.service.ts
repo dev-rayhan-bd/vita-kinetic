@@ -4,6 +4,8 @@ import AppError from '../../errors/AppError';
 import httpStatus from 'http-status';
 import config from '../../../config';
 import Stripe from 'stripe';
+import { ISearchAndFilterOptions } from '../../interface/pagination.type';
+import { calculatePagination, formatPaginationResponse } from '../../utils/pagination';
 
 const stripe = new Stripe(config  .stripe.stripe_secret_key as string, {
   apiVersion: '2025-08-27.basil',
@@ -457,6 +459,104 @@ const createNewAccountIntoStripe = async (userId: string) => {
   return accountLink;
 };
 
+const getInvoicesByOrderIdFromDb = async (
+  userId: string,
+  orderId: string,
+  role?: string,
+  options?: ISearchAndFilterOptions
+  
+) => {
+  const isAdmin = role === UserRoleEnum.ADMIN || role === UserRoleEnum.SUPER_ADMIN;
+
+  // Verify order exists and user has access
+  const order = await prisma.order.findFirst({
+    where: {
+      id: orderId,
+    },
+    select: {
+      id: true,
+      userId: true,
+      trainerId: true,
+      productId: true,
+      invoiceFrequency: true,
+      durationWeeks: true,
+      totalPrice: true,
+    },
+  });
+
+  if (!order) {
+    throw new AppError(httpStatus.NOT_FOUND, 'Order not found');
+  }
+
+  // Check access: order owner, assigned trainer, or admin
+  const hasAccess = 
+    isAdmin || 
+    order.userId === userId || 
+    order.trainerId === userId;
+
+  if (!hasAccess) {
+    throw new AppError(httpStatus.FORBIDDEN, 'You do not have permission to view invoices for this order');
+  }
+
+  // Calculate pagination
+  const paginationOptions = calculatePagination({
+    page: options?.page || 1,
+    limit: options?.limit || 10,
+    sortBy: options?.sortBy || 'paymentDate',
+    sortOrder: options?.sortOrder || 'desc',
+  });
+
+  // Get total count of invoices
+  const total = await prisma.payment.count({
+    where: {
+      orderId: orderId,
+    },
+  });
+
+  // Get paginated payment records (invoices) for this order
+  const invoices = await prisma.payment.findMany({
+    where: {
+      orderId: orderId,
+    },
+    select: {
+      id: true,
+      invoiceId: true,
+      paymentAmount: true,
+      paymentDate: true,
+      status: true,
+      invoice: true,
+      stripeSubscriptionId: true,
+      paymentIntentId: true,
+    },
+    orderBy: {
+      [paginationOptions.sortBy]: paginationOptions.sortOrder,
+    },
+    skip: paginationOptions.skip,
+    take: paginationOptions.limit,
+  });
+
+  if (invoices.length === 0) {
+    return {
+      order,
+      data: [],
+      meta: {
+        page: paginationOptions.page,
+        limit: paginationOptions.limit,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPrevPage: false,
+      },
+      message: 'No invoices found for this order',
+    };
+  }
+
+  return {
+    order,
+    ...formatPaginationResponse(invoices, total, paginationOptions.page, paginationOptions.limit),
+  };
+};
+
 export const paymentService = {
   createPaymentIntoDb,
   // authorizePaymentWithStripeCheckout,
@@ -467,5 +567,6 @@ export const paymentService = {
   deletePaymentItemFromDb,
   createAccountIntoStripe,
   createNewAccountIntoStripe,
-  cancelPaymentRequestToStripe
+  cancelPaymentRequestToStripe,
+  getInvoicesByOrderIdFromDb,
 };

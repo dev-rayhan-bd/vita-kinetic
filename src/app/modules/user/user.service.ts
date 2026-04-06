@@ -314,6 +314,7 @@ const getMyTrainerProfileFromDB = async (id: string) => {
       experienceYears: true,
       portfolio: true,
       verifiedBadge: true,
+      bookingLink: true,
       certifications: {
         select: {
           id: true,
@@ -396,6 +397,7 @@ const getMyTrainerProfileFromDB = async (id: string) => {
     verifiedBadge: Profile.verifiedBadge,
     certifications: Profile.certifications,
     portfolio: Profile.portfolio,
+    bookingLink: Profile.bookingLink,
     specialtyName: Profile.trainerSpecialties.map(ts => ({
       id: ts.specialty.id,
       specialtyName: ts.specialty.specialtyName,
@@ -508,6 +510,7 @@ const updateTrainerProfileIntoDB = async (
     trainerSpecialty?: string[];
     experienceYears?: number;
     trainerServiceType?: string[];
+    bookingLink?: string;
     certifications?: Array<{
       certificationUrl: string;
       orgName: string;
@@ -541,6 +544,7 @@ const updateTrainerProfileIntoDB = async (
     ...(payload.experienceYears && {
       experienceYears: payload.experienceYears,
     }),
+    ...payload.bookingLink && { bookingLink: payload.bookingLink },
     ...(fileUrl?.portfolio && {
       portfolio: fileUrl.portfolio,
     }),

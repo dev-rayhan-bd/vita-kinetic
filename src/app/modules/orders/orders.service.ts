@@ -364,6 +364,7 @@ const getOrdersListFromDb = async (userId: string, role?: string, options?: ISea
             select: {
               fullName: true,
               email: true,
+              image: true,
             },
           },
         },
@@ -382,6 +383,7 @@ const getOrdersListFromDb = async (userId: string, role?: string, options?: ISea
       userId: order.trainer.userId,
       trainerName: order.trainer.user?.fullName,
       trainerEmail: order.trainer.user?.email,
+      trainerImage: order.trainer.user?.image,
     } : null,
   }));
 
@@ -543,6 +545,7 @@ const getOrdersByIdFromDb = async (userId: string, orderId: string, role?: strin
           fullName: true,
           email: true,
           phoneNumber: true,
+          image: true,
         },
       },
       trainer: {
@@ -553,6 +556,7 @@ const getOrdersByIdFromDb = async (userId: string, orderId: string, role?: strin
               fullName: true,
               email: true,
               phoneNumber: true,
+              image: true,
             },
           },
         },

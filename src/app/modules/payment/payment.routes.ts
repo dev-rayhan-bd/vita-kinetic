@@ -21,6 +21,8 @@ router.get('/', auth(), paymentController.getPaymentList);
 
 router.get('/:id', auth(), paymentController.getPaymentById);
 
+router.get('/orders/invoices/:orderId', auth(), paymentController.getOrderInvoices);
+
 router.post(
   '/cancel-payment',
   auth(UserRoleEnum.TRAINER),

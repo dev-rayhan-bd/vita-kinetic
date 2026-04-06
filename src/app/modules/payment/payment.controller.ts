@@ -21,6 +21,7 @@ import {
   transferToTrainerAccount,
   verifyTrainerPaymentReadiness,
 } from '../../utils/trainerPaymentTransfer';
+import { ISearchAndFilterOptions } from '../../interface/pagination.type';
 
 // Initialize Stripe with your secret API key
 const stripe = new Stripe(config.stripe.stripe_secret_key as string, {
@@ -141,6 +142,30 @@ const deletePayment = catchAsync(async (req, res) => {
     success: true,
     message: 'Payment deleted successfully',
     data: result,
+  });
+});
+
+const getOrderInvoices = catchAsync(async (req, res) => {
+  const user = req.user as any;
+  const orderId = req.params.orderId;
+  
+  const result = await paymentService.getInvoicesByOrderIdFromDb(
+    user.id,
+    orderId,
+    user.role,
+    req.query as ISearchAndFilterOptions,
+  );
+  
+  const invoicesCount = result?.data?.length ?? 0;
+  
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: invoicesCount > 0 
+      ? 'Invoices retrieved successfully' 
+      : 'No invoices found for this order',
+    data: result.data,
+    meta: result.meta,
   });
 });
 
@@ -401,9 +426,24 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
                 },
               });
 
-              // Don't create payment here - let invoice.payment_succeeded handle it with full invoice details
+              // Create initial payment record for the first subscription invoice
+              await prisma.payment.create({
+                data: {
+                  userId,
+                  orderId: order.id,
+                  productId,
+                  paymentIntentId: session.payment_intent as string,
+                  paymentAmount: session.amount_total
+                    ? session.amount_total / 100
+                    : 0,
+                  amountProvider: customerId,
+                  status: PaymentStatus.COMPLETED,
+                  stripeSubscriptionId: subscriptionId,
+                },
+              });
+
               console.log(
-                '✅ Order updated, payment will be created when invoice is paid',
+                '✅ Order updated and payment record created for product subscription',
               );
 
               // Calculate subscription end date based on invoice frequency
@@ -2084,6 +2124,7 @@ export const paymentController = {
   getPaymentById,
   updatePayment,
   deletePayment,
+  getOrderInvoices,
   handleWebHook,
   checkTrainerPaymentStatus,
 };

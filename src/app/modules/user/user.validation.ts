@@ -64,6 +64,11 @@ const updateTrainerProfileSchema = z.object({
           }),
         )
         .optional(),
+        bookingLink: z
+        .string({
+          required_error: 'Booking link is required!',
+        })
+        .optional(),
       certifications: z
         .array(
           z.object({
