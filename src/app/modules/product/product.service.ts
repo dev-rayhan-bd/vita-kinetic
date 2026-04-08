@@ -507,24 +507,35 @@ const getMyProductsFromDb = async (
   const sortBy = options?.sortBy || 'createdAt';
   const sortOrder = options?.sortOrder || 'desc';
 
-  const [result, total, orders] = await Promise.all([
-    prisma.product.findMany({
-      where: whereClause,
-      take: limit,
-      skip: offset,
-      orderBy: {
-        [sortBy]: sortOrder,
-      },
-    }),
-    prisma.product.count({ where: whereClause }),
-    prisma.order.findMany({
-      where: {
-        product: {
-          userId: userId,
+ const [result, total, orders, adminApprovedCount, selfApprovedCount] =
+    await Promise.all([
+      prisma.product.findMany({
+        where: whereClause,
+        take: limit,
+        skip: offset,
+        orderBy: {
+          [sortBy]: sortOrder,
         },
-      },
-    }),
-  ]);
+      }),
+      prisma.product.count({ where: whereClause }),
+      prisma.order.findMany({
+        where: {
+          product: {
+            userId: userId,
+          },
+        },
+      }),
+      prisma.product.count({
+        where: {
+          AND: [whereClause, { isActive: true }],
+        },
+      }),
+      prisma.product.count({
+        where: {
+          AND: [whereClause, { status: ProductStatus.ACTIVE }],
+        },
+      }),
+    ]);
 
   const totalPages = Math.ceil(total / limit);
   const page = Number(options?.page || Math.floor(offset / limit) + 1);
@@ -534,14 +545,7 @@ const getMyProductsFromDb = async (
   const totalSales = orders.length;
   const totalRevenue = orders.reduce((sum, order) => sum + order.totalPrice, 0);
 
-  // Count approvals
-  const adminApprovedCount = result.filter(
-    product => product.status === ProductStatus.ACTIVE,
-  ).length;
-
-  const selfApprovedCount = result.filter(
-    product => product.isActive === true,
-  ).length;
+  
 
   const flattenedResult = result.map(product => ({
     id: product.id,
@@ -564,8 +568,6 @@ const getMyProductsFromDb = async (
   return {
     data: flattenedResult.map(product => ({
       ...product,
-      adminApproved: product.status === ProductStatus.ACTIVE,
-      selfApproved: product.isActive === true,
     })),
     summary: {
       totalProducts: total,
