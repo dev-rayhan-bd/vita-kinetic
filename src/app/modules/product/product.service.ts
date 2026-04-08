@@ -468,6 +468,27 @@ const getMyProductsFromDb = async (
     };
   }
 
+  if (options?.status) {
+    whereClause.status = options.status;
+  };
+
+  if (options?.isActive !== undefined) {
+    let parsedIsActive: boolean | undefined;
+
+    if (typeof options.isActive === 'boolean') {
+      parsedIsActive = options.isActive;
+    } else if (typeof options.isActive === 'string') {
+      const value = options.isActive.trim().toLowerCase();
+      if (value === 'true') parsedIsActive = true;
+      if (value === 'false') parsedIsActive = false;
+    }
+
+    if (parsedIsActive !== undefined) {
+      whereClause.isActive = parsedIsActive;
+    }
+  }
+    
+
   // Price range filter
   if (
     options?.priceMin !== undefined ||
@@ -508,9 +529,19 @@ const getMyProductsFromDb = async (
   const totalPages = Math.ceil(total / limit);
   const page = Number(options?.page || Math.floor(offset / limit) + 1);
 
+
   // Calculate summary statistics
   const totalSales = orders.length;
   const totalRevenue = orders.reduce((sum, order) => sum + order.totalPrice, 0);
+
+  // Count approvals
+  const adminApprovedCount = result.filter(
+    product => product.status === ProductStatus.ACTIVE,
+  ).length;
+
+  const selfApprovedCount = result.filter(
+    product => product.isActive === true,
+  ).length;
 
   const flattenedResult = result.map(product => ({
     id: product.id,
@@ -531,11 +562,17 @@ const getMyProductsFromDb = async (
   }));
 
   return {
-    data: flattenedResult,
+    data: flattenedResult.map(product => ({
+      ...product,
+      adminApproved: product.status === ProductStatus.ACTIVE,
+      selfApproved: product.isActive === true,
+    })),
     summary: {
       totalProducts: total,
       totalSales,
       totalRevenue: Number(totalRevenue.toFixed(2)),
+      adminApproved: adminApprovedCount,
+      selfApproved: selfApprovedCount,
     },
     meta: {
       page,
@@ -546,7 +583,7 @@ const getMyProductsFromDb = async (
       hasPrevPage: page > 1,
     },
   };
-};
+}
 
 const updateProductIntoDb = async (
   userId: string,
