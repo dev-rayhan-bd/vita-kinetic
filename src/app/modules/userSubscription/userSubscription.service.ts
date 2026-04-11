@@ -997,6 +997,13 @@ const cancelAutomaticRenewalIntoDb = async (
         paymentStatus: PaymentStatus.CANCELLED, // Mark as CANCELLED to indicate no renewal
       },
     });
+    if (!updatedSubscription) {
+      throw new AppError(httpStatus.NOT_FOUND, 'Failed to update subscription');
+    }
+    // if (updatedSubscription.paymentStatus === PaymentStatus.CANCELLED) {
+    //   await tx.
+    // }
+
     return {
       message: 'Subscription set to cancel at period end',
       subscription: updatedSubscription,

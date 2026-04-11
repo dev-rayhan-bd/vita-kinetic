@@ -19,12 +19,7 @@ const createProduct = catchAsync(async (req, res) => {
   if (!allFiles.some((file) => file.fieldname === 'productImage')) {
     throw new AppError(httpStatus.BAD_REQUEST, 'productImage is required');
   }
-  if (!allFiles.some((file) => file.fieldname === 'productVideo')) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'productVideo is required');
-  }
-  if (!allFiles.some((file) => file.fieldname === 'agreementPdf')) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'agreementPdf is required');
-  }
+ 
 
   for (const file of allFiles) {
     try {
@@ -37,6 +32,7 @@ const createProduct = catchAsync(async (req, res) => {
       } else if (file.fieldname === 'agreementPdf') {
         body.agreementPdf = url;
       }
+    
     } catch (error) {
       throw new AppError(
         httpStatus.BAD_REQUEST,
@@ -180,6 +176,22 @@ const updateProduct = catchAsync(async (req, res) => {
         `Failed to upload ${file.fieldname}`,
       );
     }
+  }
+
+    // Remove productVideo if empty or not provided
+  if (!body.productVideo || body.productVideo === '' || body.productVideo === null) {
+    if (existingProduct[0]?.productVideo) {
+      await deleteFileFromSpace(existingProduct[0].productVideo);
+    }
+    body.productVideo = null;
+  }
+
+  // Remove agreementPdf if empty or not provided
+  if (!body.agreementPdf || body.agreementPdf === '' || body.agreementPdf === null) {
+    if (existingProduct[0]?.agreementPdf) {
+      await deleteFileFromSpace(existingProduct[0].agreementPdf);
+    }
+    body.agreementPdf = null;
   }
 
   // Ensure bulletPoints is an array if provided
