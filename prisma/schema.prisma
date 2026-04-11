@@ -424,7 +424,7 @@ model Product {
   productImage String
   productVideo String?
   status       ProductStatus @default(ACTIVE)
-  isActive     Boolean       @default(false)
+  isActive     Boolean       @default(true)
 
   durationWeeks Int
   hoursPerWeek  Int?

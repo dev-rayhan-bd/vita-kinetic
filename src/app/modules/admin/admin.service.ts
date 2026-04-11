@@ -1101,7 +1101,7 @@ const getAllProductsFromDb = async (
       productVideo: product.productVideo,
       agreementPdf: product.agreementPdf,
       isActive: product.isActive,
-      isApproved: product.isActive, // Alias for clarity
+      isApprovedByTrainer: product.status,
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,
       trainer: {
