@@ -538,8 +538,13 @@ const getAllTrainersFromDb = async (
       ...(filterQuery.trainers || {}),
       some: {
         ...(filterQuery.trainers?.some || {}),
-        orgName: {
-          hasSome: [options.certification],
+        certifications: {
+          some: {
+            orgName: {
+              contains: options.certification,
+              mode: 'insensitive' as const,
+            },
+          },
         },
       },
     };

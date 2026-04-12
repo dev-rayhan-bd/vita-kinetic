@@ -63,6 +63,7 @@ router.patch(
   validateRequest(adminValidation.updateTrainerCertificationStatusSchema),
   adminController.updateTrainerCertificationStatus,
 )
+
 router.get(
   '/trainers/:id',
   auth(UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN),
