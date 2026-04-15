@@ -1,4 +1,5 @@
 import { JwtPayload } from 'jsonwebtoken';
+import 'multer'; 
 
 declare global {
   namespace Express {
@@ -10,8 +11,7 @@ declare global {
         isSubscribed?: boolean;
         subscriptionEnd?: Date | null;
         subscriptionPlan?: string | null;
-      };
-
+      }
     }
   }
 }
