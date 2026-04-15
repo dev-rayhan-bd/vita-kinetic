@@ -9,8 +9,9 @@ declare global {
         email: string;
         isSubscribed?: boolean;
         subscriptionEnd?: Date | null;
-        subscriptionPlan?: string | null; 
+        subscriptionPlan?: string | null;
       };
+
     }
   }
 }

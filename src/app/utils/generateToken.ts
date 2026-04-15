@@ -1,26 +1,23 @@
-import jwt, { Secret } from "jsonwebtoken";
+import jwt, { Secret, SignOptions } from "jsonwebtoken";
 
 export const generateToken = (
   payload: { id: string; email: string; role: string, purpose: string},
   secret: Secret,
   expiresIn: string
 ) => {
-  const token = jwt.sign(payload, secret, {
+  return jwt.sign(payload, secret, {
     algorithm: "HS256",
-    expiresIn: expiresIn,
+    expiresIn: expiresIn as SignOptions['expiresIn'],
   });
-  return token;
 };
-
 
 export const refreshToken = (
   payload: { id: string; email: string; role: string, purpose: string},
   secret: Secret,
   expiresIn: string
 ) => {
-  const token = jwt.sign(payload, secret, {
+  return jwt.sign(payload, secret, {
     algorithm: "HS256",
-    expiresIn: expiresIn,
+    expiresIn: expiresIn as SignOptions['expiresIn'],
   });
-  return token;
 }

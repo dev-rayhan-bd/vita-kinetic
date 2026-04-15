@@ -8,7 +8,7 @@ import { uploadFileToS3 } from '../../utils/multipleFile';
 import { log } from 'node:console';
 import config from '../../../config';
 import { deleteFileFromSpace } from '../../utils/deleteImage';
-
+import 'multer';
 const registerUser = catchAsync(async (req, res) => {
   const result = await UserServices.registerUserIntoDB(req.body);
 
