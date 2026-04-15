@@ -57,7 +57,7 @@ const auth = (...roles: string[]) => {
       }
 
       // Attach user to request object
-      req.user = user;
+    req.user = user as any;
       if (roles.length && !roles.includes(verifyUserToken.role)) {
         throw new AppError(httpStatus.FORBIDDEN, 'Forbidden!');
       }
