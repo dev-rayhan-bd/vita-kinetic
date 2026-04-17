@@ -637,6 +637,7 @@ const getAllTrainersFromDb = async (
           },
           experienceYears: true,
           views: true,
+           verifiedBadge: true,
           createdAt: true,
           updatedAt: true,
           trainerSpecialties: {
@@ -697,6 +698,7 @@ const getAllTrainersFromDb = async (
       specialtyId: trainer.specialtyId,
       portfolio: trainer.portfolio,
       certifications: trainer.certifications,
+        verifiedBadge: trainer.verifiedBadge,
       experienceYears: trainer.experienceYears,
       viewCount: trainer.views,
       specialty: trainer.trainerSpecialties.map(ts => ts.specialty),

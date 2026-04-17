@@ -60,6 +60,7 @@ const getFavoriteTrainerListFromDb = async (
           avgRating: true,
           ratingCount: true,
           totalReferrals: true,
+           verifiedBadge: true,
           views: true,
           trainerSpecialties: {
             select: {
@@ -116,6 +117,7 @@ const getFavoriteTrainerListFromDb = async (
     trainerServiceTypes: favorite.trainer.trainerServiceTypes.map(tst => tst.serviceType),
     portfolio: favorite.trainer.portfolio,
     certifications: favorite.trainer.certifications,
+    verifiedBadge: favorite.trainer.verifiedBadge,
     trainerUserId: favorite.trainer.user.id,
     fullName: favorite.trainer.user.fullName,
     email: favorite.trainer.user.email,
