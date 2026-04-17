@@ -196,6 +196,11 @@ const getProductListFromDb = async (
             fullName: true,
             email: true,
             image: true,
+           trainers: {
+            select: {
+              verifiedBadge: true,
+            },
+          },
             // trainers: {
             //   select: {
             //     trainerServiceTypes: {
@@ -210,6 +215,7 @@ const getProductListFromDb = async (
             //     },
             //   },
             // },
+            
           },
         },
       },
@@ -256,7 +262,7 @@ const getProductListFromDb = async (
   const flattenedResult = result.map(product => {
     // const trainer = product.user?.trainers?.[0];
     // const serviceTypes = trainer?.trainerServiceTypes?.map(tst => tst.serviceType) || [];
-
+  const trainerData = product?.user?.trainers?.[0];
     const { user, ...productWithoutUser } = product;
     const activeCustomPricing = customPricingMap.get(product.id);
 
@@ -266,6 +272,7 @@ const getProductListFromDb = async (
       trainerEmail: user?.email,
       trainerImage: user?.image,
       trainerId: user?.id,
+       verifiedBadge: trainerData?.verifiedBadge,
       // serviceTypes: serviceTypes,
       // Active custom pricing info
       hasActiveDiscount: !!activeCustomPricing,
@@ -335,6 +342,7 @@ const getAProductByPublicFromDb = async (productId: string) => {
           image: true,
           trainers: {
             select: {
+               verifiedBadge: true,
               trainerServiceTypes: {
                 select: {
                   serviceType: {
@@ -398,6 +406,7 @@ const getAProductByPublicFromDb = async (productId: string) => {
 
   // Flatten the response data
   const { user, ...productWithoutUser } = result;
+  const trainer = result?.user?.trainers?.[0];
   return {
     ...productWithoutUser,
     reviews: result.reviews || [],
@@ -405,6 +414,7 @@ const getAProductByPublicFromDb = async (productId: string) => {
     trainerEmail: user?.email,
     trainerImage: user?.image,
     trainerId: user?.id,
+     verifiedBadge: trainer?.verifiedBadge,
     // serviceTypes: serviceTypes,
     // Active custom pricing info
     hasActiveDiscount: !!activeCustomPricing,
