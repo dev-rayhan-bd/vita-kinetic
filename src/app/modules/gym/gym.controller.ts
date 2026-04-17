@@ -1,7 +1,10 @@
 import httpStatus from 'http-status';
 import sendResponse from '../../utils/sendResponse';
 import catchAsync from '../../utils/catchAsync';
-import { gymService } from './gymtestservice';
+import { gymService } from './gym.service';
+
+
+
 
 // const getNearbyGyms = catchAsync(async (req, res) => {
 //   const lat = Array.isArray(req.query.latitude)
