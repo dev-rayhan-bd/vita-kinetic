@@ -1090,15 +1090,16 @@ const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
   );
 
   // Build response
-  return {
-    id: userRecord.id,
-    name: userRecord.fullName,
-    email: userRecord.email,
-    roles: [UserRoleEnum.MEMBER],
-    image: userRecord.image,
-    accessToken,
-    refreshToken: refreshTokenValue,
-  };
+return {
+  id: userRecord.id,
+  name: userRecord.fullName,
+  email: userRecord.email,
+  role: userRecord.role, 
+  image: userRecord.image,
+  isProfileComplete: userRecord.isProfileComplete,
+  accessToken,
+  refreshToken: refreshTokenValue,
+};
 };
 
 const updatePasswordIntoDb = async (payload: any) => {
