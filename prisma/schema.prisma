@@ -343,12 +343,25 @@ model Gym {
   latitude      Float
   longitude     Float
   googlePlaceId String   @unique
+  
+  // --- newly added ---
+  rating        Float?   @default(0)   
+  reviewsCount  Int?     @default(0)   
+  isApproved Boolean @default(true) 
+  isVerified Boolean @default(false) 
+  source        String   @default("APIFY") 
+  website       String?                
+  phone         String?                
+ 
+
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   // Relationships
   trainers Trainer[]
 
+  // ইনডেক্স এখানে হবে
+  @@index([latitude, longitude]) 
   @@map("gyms")
 }
 

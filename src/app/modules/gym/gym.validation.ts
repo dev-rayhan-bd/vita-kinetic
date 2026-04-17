@@ -22,6 +22,7 @@ const updateSchema = z.object({
     }),
 });
 
+
 const nearbyGymsSchema = z.object({
   query: z.object({
     latitude: z.string({ required_error: 'latitude is required' }),
@@ -31,7 +32,6 @@ const nearbyGymsSchema = z.object({
     avgRating: z.string().optional(),
   }),
 });
-
 export const gymValidation = {
 createSchema,
 updateSchema,

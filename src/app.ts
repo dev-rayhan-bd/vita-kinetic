@@ -15,20 +15,27 @@ import { paymentController } from './app/modules/payment/payment.controller';
 const app: Application = express();
 
 // Rate limiting configuration
-const limiter = rateLimit({
-  windowMs: 1 * 60 * 1000, // 1 minute
-  // max: Number(process.env.RATE_LIMIT_MAX), // Limit each IP to 100 requests per windowMs
-  max: 1000,
-  message: 'Too many requests from this IP, please try again later.',
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+const authLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, 
+  max: 5, 
+  message: 'Too many login attempts, please try again after a minute'
 });
+
+
+const generalLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 100,
+  message: 'Too many requests, slow down!'
+});
+
+
 
 app.use(logger);
 app.use(loggerConsole);
 
 // Apply rate limiting to all requests
-app.use(limiter);
+app.use('/api/v1/auth/login', authLimiter);
+app.use('/api/v1', generalLimiter);
 
 app.use(
   cors({
