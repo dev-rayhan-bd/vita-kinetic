@@ -621,11 +621,122 @@ const getMemberListFromDb = async (
   };
 };
 
+// const getTrainerEarningsFromDb = async (
+//   trainerId: string,
+//   options: ISearchAndFilterOptions,
+// ) => {
+//   const year = Number((options as any)?.year || new Date().getFullYear());
+
+//   if (!Number.isFinite(year) || year < 1900 || year > 3000) {
+//     throw new AppError(httpStatus.BAD_REQUEST, 'Invalid year');
+//   }
+
+//   const startDate = new Date(Date.UTC(year, 0, 1, 0, 0, 0));
+//   const endDate = new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0));
+
+//   const prevStartDate = new Date(Date.UTC(year - 1, 0, 1, 0, 0, 0));
+//   const prevEndDate = new Date(Date.UTC(year, 0, 1, 0, 0, 0));
+
+//   const [currentYearPayments, previousYearPayments] = await Promise.all([
+//     (prisma as any).order.findMany({
+//       where: {
+//         trainerId,
+//         paymentStatus: PaymentStatus.COMPLETED,
+//         status: OrderStatus.COMPLETED,
+//         createdAt: { gte: startDate, lt: endDate },
+//       },
+//       select: {
+//         totalPrice: true,
+//         createdAt: true,
+//       },
+//     }),
+//     (prisma as any).order.findMany({
+//       where: {
+//         trainerId,
+//         paymentStatus: PaymentStatus.COMPLETED,
+//         status: OrderStatus.COMPLETED,
+//         createdAt: { gte: prevStartDate, lt: prevEndDate },
+//       },
+//       select: {
+//         totalPrice: true,
+//         createdAt: true,
+//       },
+//     }),
+//   ]);
+
+//   const monthlyRevenue = Array(12).fill(0);
+
+//   for (const p of currentYearPayments) {
+//     const totalPrice = Number(p.totalPrice || 0);
+//     const monthIndex = new Date(p.createdAt).getUTCMonth();
+//     monthlyRevenue[monthIndex] += totalPrice;
+//   }
+
+//   const totalRevenue = monthlyRevenue.reduce((sum, v) => sum + v, 0);
+//   const monthlyAverage = totalRevenue / 12;
+
+//   const previousYearTotal = previousYearPayments.reduce(
+//     (sum: number, p: any) => sum + Number(p.totalPrice || 0),
+//     0,
+//   );
+
+//   const growthRate =
+//     previousYearTotal > 0
+//       ? ((totalRevenue - previousYearTotal) / previousYearTotal) * 100
+//       : totalRevenue > 0
+//         ? 100
+//         : 0;
+
+//   const months = [
+//     'Jan',
+//     'Feb',
+//     'Mar',
+//     'Apr',
+//     'May',
+//     'Jun',
+//     'Jul',
+//     'Aug',
+//     'Sep',
+//     'Oct',
+//     'Nov',
+//     'Dec',
+//   ];
+
+//   const q1 = monthlyRevenue[0] + monthlyRevenue[1] + monthlyRevenue[2];
+//   const q2 = monthlyRevenue[3] + monthlyRevenue[4] + monthlyRevenue[5];
+//   const q3 = monthlyRevenue[6] + monthlyRevenue[7] + monthlyRevenue[8];
+//   const q4 = monthlyRevenue[9] + monthlyRevenue[10] + monthlyRevenue[11];
+
+//   return {
+//     year,
+//     totalRevenue: Number(totalRevenue.toFixed(2)),
+//     monthlyAverage: Number(monthlyAverage.toFixed(2)),
+//     growthRate: Number(growthRate.toFixed(2)),
+//     revenueOverview: {
+//       line: {
+//         labels: months,
+//         data: monthlyRevenue.map(v => Number(v.toFixed(2))),
+//       },
+//       bar: {
+//         labels: months,
+//         data: monthlyRevenue.map(v => Number(v.toFixed(2))),
+//       },
+//       pie: {
+//         labels: ['Q1', 'Q2', 'Q3', 'Q4'],
+//         data: [q1, q2, q3, q4].map(v => Number(v.toFixed(2))),
+//       },
+//     },
+//   };
+// };
+
+
 const getTrainerEarningsFromDb = async (
   trainerId: string,
   options: ISearchAndFilterOptions,
 ) => {
+  // Extract year and productId from options
   const year = Number((options as any)?.year || new Date().getFullYear());
+  const productId = (options as any)?.productId;
 
   if (!Number.isFinite(year) || year < 1900 || year > 3000) {
     throw new AppError(httpStatus.BAD_REQUEST, 'Invalid year');
@@ -637,12 +748,23 @@ const getTrainerEarningsFromDb = async (
   const prevStartDate = new Date(Date.UTC(year - 1, 0, 1, 0, 0, 0));
   const prevEndDate = new Date(Date.UTC(year, 0, 1, 0, 0, 0));
 
+  // Step 1: Define the common filter (Base Query)
+  const baseFilter: any = {
+    trainerId,
+    paymentStatus: PaymentStatus.COMPLETED,
+    status: OrderStatus.COMPLETED,
+  };
+
+  // Step 2: Add productId filter if it exists and is not 'all'
+  if (productId && productId !== 'all' && productId !== 'undefined') {
+    baseFilter.productId = productId;
+  }
+
+  // Step 3: Fetch current and previous year data using the filter
   const [currentYearPayments, previousYearPayments] = await Promise.all([
-    (prisma as any).order.findMany({
+    prisma.order.findMany({
       where: {
-        trainerId,
-        paymentStatus: PaymentStatus.COMPLETED,
-        status: OrderStatus.COMPLETED,
+        ...baseFilter,
         createdAt: { gte: startDate, lt: endDate },
       },
       select: {
@@ -650,11 +772,9 @@ const getTrainerEarningsFromDb = async (
         createdAt: true,
       },
     }),
-    (prisma as any).order.findMany({
+    prisma.order.findMany({
       where: {
-        trainerId,
-        paymentStatus: PaymentStatus.COMPLETED,
-        status: OrderStatus.COMPLETED,
+        ...baseFilter,
         createdAt: { gte: prevStartDate, lt: prevEndDate },
       },
       select: {
@@ -664,6 +784,7 @@ const getTrainerEarningsFromDb = async (
     }),
   ]);
 
+  // Step 4: Calculate monthly data for the chart
   const monthlyRevenue = Array(12).fill(0);
 
   for (const p of currentYearPayments) {
@@ -680,6 +801,7 @@ const getTrainerEarningsFromDb = async (
     0,
   );
 
+  // Step 5: Calculate growth rate
   const growthRate =
     previousYearTotal > 0
       ? ((totalRevenue - previousYearTotal) / previousYearTotal) * 100
@@ -688,20 +810,11 @@ const getTrainerEarningsFromDb = async (
         : 0;
 
   const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
   ];
 
+  // Quarterly calculation
   const q1 = monthlyRevenue[0] + monthlyRevenue[1] + monthlyRevenue[2];
   const q2 = monthlyRevenue[3] + monthlyRevenue[4] + monthlyRevenue[5];
   const q3 = monthlyRevenue[6] + monthlyRevenue[7] + monthlyRevenue[8];
@@ -709,6 +822,7 @@ const getTrainerEarningsFromDb = async (
 
   return {
     year,
+    productId: productId || 'all',
     totalRevenue: Number(totalRevenue.toFixed(2)),
     monthlyAverage: Number(monthlyAverage.toFixed(2)),
     growthRate: Number(growthRate.toFixed(2)),

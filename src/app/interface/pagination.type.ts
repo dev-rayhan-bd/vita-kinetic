@@ -58,7 +58,7 @@ export interface ISearchAndFilterOptions extends IPaginationOptions {
   totalReferralsMin?: number | string;
   role?: string;
   datePreset?: 'today' | 'yesterday' | 'last7days' | 'last30days';
-
+ productId?: string;
   // User-related filters
   userStatus?: string;
   fullName?: string;
