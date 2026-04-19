@@ -394,6 +394,132 @@ const getOrdersListFromDb = async (userId: string, role?: string, options?: ISea
   return formatPaginationResponse(flattenedResult, total, paginationOptions.page, paginationOptions.limit);
 };
 
+// const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAndFilterOptions) => {
+//   // Calculate pagination
+//   const paginationOptions = calculatePagination({
+//     page: options?.page || 1,
+//     limit: options?.limit || 10,
+//     sortBy: options?.sortBy || 'createdAt',
+//     sortOrder: options?.sortOrder || 'desc',
+//   });
+  
+//   // Build where conditions
+//   const whereConditions: any = {
+//     trainerId,
+//   };
+  
+//   // Add status filter  
+//   if (options?.orderStatus) {
+//     whereConditions.status = options.orderStatus as OrderStatus;
+//   }
+
+//   if (options?.productName) {
+//     whereConditions.product = {
+//       productName: {
+//         contains: options.productName,
+//         mode: 'insensitive',
+//       },
+//     };
+//   }
+
+//   // Add currentState filter
+//   if (options?.currentState) {
+//     whereConditions.currentState = options.currentState as OrderState;
+//   }
+  
+//   // Add payment status filter
+//   if (options?.paymentStatus) {
+//     whereConditions.paymentStatus = options.paymentStatus as PaymentStatus;
+//   }
+  
+//   // Add search term for order-related fields
+//   if (options?.searchTerm) {
+//     whereConditions.OR = [
+//       {
+//         user: {
+//           fullName: {
+//             contains: options.searchTerm,
+//             mode: 'insensitive',
+//           },
+//         },
+//       },
+//       {
+//         user: {
+//           email: {
+//             contains: options.searchTerm,
+//             mode: 'insensitive',
+//           },
+//         },
+//       },
+//     ];
+//   }
+  
+//   // Get total count
+//   const total = await prisma.order.count({
+//     where: whereConditions,
+//   });
+  
+//   // Fetch paginated results
+//   const result = await prisma.order.findMany({
+//     where: whereConditions,
+//     include: {
+//       product: {
+//         select: {
+//           id: true,
+//           productName: true,
+//           productImage: true,
+//           price: true,
+//         },
+//       },
+//       user: {
+//         select: {
+//           id: true,
+//           fullName: true,
+//           email: true,
+//           image: true,
+//         },
+//       },
+//       trainer: {
+//         select: {
+//           userId: true,
+//           user: {
+//             select: {
+//               fullName: true,
+//               email: true,
+//             },
+//           },
+//         },
+//       },
+//     },
+//     orderBy: {
+//       [paginationOptions.sortBy]: paginationOptions.sortOrder,
+//     },
+//     skip: paginationOptions.skip,
+//     take: paginationOptions.limit,
+//   });
+  
+//   if (result.length === 0) {
+//     return formatPaginationResponse([], total, paginationOptions.page, paginationOptions.limit);
+//   }
+
+//   // Flatten trainer info
+//   const flattenedResult = result.map((order) => {
+//     const { trainer, user, ...orderWithoutRelations } = order;
+//     return {
+//       ...orderWithoutRelations,
+//       customer: {
+//         userId: user.id,
+//         customerName: user.fullName,
+//         customerEmail: user.email,
+//         customerImage: user.image,
+//       },
+//     };
+//   });
+  
+//   return formatPaginationResponse(flattenedResult, total, paginationOptions.page, paginationOptions.limit);
+// };
+
+
 const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAndFilterOptions) => {
   // Calculate pagination
   const paginationOptions = calculatePagination({
@@ -408,11 +534,30 @@ const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAn
     trainerId,
   };
   
-  // Add status filter  
+  // --- UPDATED FILTER LOGIC (Michael's Requirement) ---
   if (options?.orderStatus) {
-    whereConditions.status = options.orderStatus as OrderStatus;
+    const statusQuery = options.orderStatus.toUpperCase();
+
+    if (statusQuery === 'ACTIVE') {
+      // Active
+      whereConditions.status = 'COMPLETED';
+      whereConditions.currentState = 'ACTIVE';
+    } 
+    else if (statusQuery === 'PENDING') {
+      // Pending
+      whereConditions.status = 'PENDING';
+    } 
+    else if (statusQuery === 'COMPLETED' || statusQuery === 'COMPLETE') {
+      // Complete
+      whereConditions.currentState = 'COMPLETED';
+    } 
+    else {
+
+      whereConditions.status = options.orderStatus as any;
+    }
   }
 
+  // --- REST OF THE CODE UNCHANGED ---
   if (options?.productName) {
     whereConditions.product = {
       productName: {
@@ -422,44 +567,33 @@ const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAn
     };
   }
 
-  // Add currentState filter
-  if (options?.currentState) {
-    whereConditions.currentState = options.currentState as OrderState;
+  if (options?.currentState && !whereConditions.currentState) {
+    whereConditions.currentState = options.currentState as any;
   }
   
-  // Add payment status filter
   if (options?.paymentStatus) {
-    whereConditions.paymentStatus = options.paymentStatus as PaymentStatus;
+    whereConditions.paymentStatus = options.paymentStatus as any;
   }
   
-  // Add search term for order-related fields
   if (options?.searchTerm) {
     whereConditions.OR = [
       {
         user: {
-          fullName: {
-            contains: options.searchTerm,
-            mode: 'insensitive',
-          },
+          fullName: { contains: options.searchTerm, mode: 'insensitive' },
         },
       },
       {
         user: {
-          email: {
-            contains: options.searchTerm,
-            mode: 'insensitive',
-          },
+          email: { contains: options.searchTerm, mode: 'insensitive' },
         },
       },
     ];
   }
   
-  // Get total count
   const total = await prisma.order.count({
     where: whereConditions,
   });
   
-  // Fetch paginated results
   const result = await prisma.order.findMany({
     where: whereConditions,
     include: {
@@ -502,7 +636,6 @@ const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAn
     return formatPaginationResponse([], total, paginationOptions.page, paginationOptions.limit);
   }
 
-  // Flatten trainer info
   const flattenedResult = result.map((order) => {
     const { trainer, user, ...orderWithoutRelations } = order;
     return {
@@ -518,6 +651,7 @@ const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAn
   
   return formatPaginationResponse(flattenedResult, total, paginationOptions.page, paginationOptions.limit);
 };
+
 
 
 const getOrdersByIdFromDb = async (userId: string, orderId: string, role?: string) => {

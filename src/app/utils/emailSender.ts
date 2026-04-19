@@ -16,7 +16,7 @@ const emailSender = async (subject: string, email: string, html: string) => {
   });
 
   const info = await transporter.sendMail({
-    from: '"VitaKinetics" <efazkh@gmail.com>',
+    from: '"VitaKinetic" <efazkh@gmail.com>',
     to: email,
     subject: `${subject}`,
     html,
