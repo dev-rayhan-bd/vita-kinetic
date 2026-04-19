@@ -265,7 +265,13 @@ const getProductListFromDb = async (
   const trainerData = product?.user?.trainers?.[0];
     const { user, ...productWithoutUser } = product;
     const activeCustomPricing = customPricingMap.get(product.id);
-
+  // calculation Spots Available (Capacity - TotalPurchased)
+  const capacity = product.capacity || 0;
+  const purchased = product.totalPurchased || 0;
+  const remainingSpots = Math.max(0, capacity - purchased);
+  
+  // format: "3/10"
+  const spotsAvailable = capacity > 0 ? `${remainingSpots}/${capacity}` : "Unlimited";
     return {
       ...productWithoutUser,
       trainerName: user?.fullName,
@@ -275,6 +281,7 @@ const getProductListFromDb = async (
        verifiedBadge: trainerData?.verifiedBadge,
       // serviceTypes: serviceTypes,
       // Active custom pricing info
+      activeClients: spotsAvailable,
       hasActiveDiscount: !!activeCustomPricing,
       activePrice: activeCustomPricing?.customPrice || product.price,
       originalPrice: product.price,
@@ -407,6 +414,10 @@ const getAProductByPublicFromDb = async (productId: string) => {
   // Flatten the response data
   const { user, ...productWithoutUser } = result;
   const trainer = result?.user?.trainers?.[0];
+  const detailCapacity = result.capacity || 0;
+const detailPurchased = result.totalPurchased || 0;
+const detailRemaining = Math.max(0, detailCapacity - detailPurchased);
+const spotsAvailableDetail = detailCapacity > 0 ? `${detailRemaining}/${detailCapacity}` : "Unlimited";
   return {
     ...productWithoutUser,
     reviews: result.reviews || [],
@@ -417,6 +428,7 @@ const getAProductByPublicFromDb = async (productId: string) => {
      verifiedBadge: trainer?.verifiedBadge,
     // serviceTypes: serviceTypes,
     // Active custom pricing info
+    activeClients:spotsAvailableDetail,
     hasActiveDiscount: !!activeCustomPricing,
     activePrice: activeCustomPricing?.customPrice || result.price,
     originalPrice: result.price,
