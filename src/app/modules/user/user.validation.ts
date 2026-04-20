@@ -301,6 +301,7 @@ const socialLoginSchema = z.object({
     }),
     image: z.string().optional(),
     address: z.string().optional(),
+       role: z.enum(['MEMBER', 'TRAINER']).optional(), 
   }),
 });
 

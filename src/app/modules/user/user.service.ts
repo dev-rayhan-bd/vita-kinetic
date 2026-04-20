@@ -1,5 +1,5 @@
 import { appliedReferralController } from './../appliedReferral/appliedReferral.controller';
-import { User, UserStatus, UserRoleEnum } from '@prisma/client';
+import { User, UserStatus, UserRoleEnum, PlatFormType } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import httpStatus from 'http-status';
 import { Secret } from 'jsonwebtoken';
@@ -1008,10 +1008,102 @@ interface SocialLoginPayload {
   fcmToken?: string | null;
   phoneNumber?: string | null;
   address?: string | null;
+   plateForm?: PlatFormType;
 }
 
+// const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
+//   // Prevent creating ADMIN via social sign-up
+//   if (
+//     payload.role === UserRoleEnum.ADMIN ||
+//     payload.role === UserRoleEnum.SUPER_ADMIN
+//   ) {
+//     throw new AppError(
+//       httpStatus.FORBIDDEN,
+//       'Admin accounts cannot be created via social sign-up.',
+//     );
+//   }
+
+//   // Try to find existing user including roles
+//   let userRecord = await prisma.user.findUnique({
+//     where: { email: payload.email },
+//   });
+
+//   let isNewUser = false;
+
+//   if (userRecord) {
+//     // Blocked account check
+//     if (userRecord.status === UserStatus.BLOCKED) {
+//       throw new AppError(
+//         httpStatus.FORBIDDEN,
+//         'Your account is blocked. Please contact support.',
+//       );
+//     }
+//   } else {
+//     // Create new user
+//     const createdUser = await prisma.user.create({
+//       data: {
+//         fullName: payload.fullName,
+//         email: payload.email,
+//         image: payload.image ?? null,
+//         status: UserStatus.ACTIVE,
+//         role: payload.role,
+//         fcmToken: payload.fcmToken ?? null,
+//         phoneNumber: payload.phoneNumber ?? null,
+//         address: payload.address ?? null,
+//         isProfileComplete: payload.role === UserRoleEnum.MEMBER ? true : false,
+//         isVerified: true,
+//       },
+//     });
+
+//     userRecord = createdUser;
+//     isNewUser = true;
+//   }
+
+//   // Update FCM token if provided (only for existing users)
+//   if (payload.fcmToken && !isNewUser) {
+//     await prisma.user.update({
+//       where: { id: userRecord.id },
+//       data: { fcmToken: payload.fcmToken },
+//     });
+//   }
+
+//   // Build tokens
+//   const accessToken = await generateToken(
+//     {
+//       id: userRecord.id,
+//       email: userRecord.email,
+//       role: userRecord.role,
+//       purpose: 'access',
+//     },
+//     config.jwt.access_secret as Secret,
+//     config.jwt.access_expires_in as string,
+//   );
+
+//   const refreshTokenValue = await refreshToken(
+//     {
+//       id: userRecord.id,
+//       email: userRecord.email,
+//       role: userRecord.role,
+//       purpose: 'refresh',
+//     },
+//     config.jwt.refresh_secret as Secret,
+//     config.jwt.refresh_expires_in as string,
+//   );
+
+//   // Build response
+// return {
+//   id: userRecord.id,
+//   name: userRecord.fullName,
+//   email: userRecord.email,
+//   role: userRecord.role, 
+//   image: userRecord.image,
+//   isProfileComplete: userRecord.isProfileComplete,
+//   accessToken,
+//   refreshToken: refreshTokenValue,
+// };
+// };
 const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
-  // Prevent creating ADMIN via social sign-up
+
   if (
     payload.role === UserRoleEnum.ADMIN ||
     payload.role === UserRoleEnum.SUPER_ADMIN
@@ -1022,51 +1114,49 @@ const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
     );
   }
 
-  // Try to find existing user including roles
+
   let userRecord = await prisma.user.findUnique({
     where: { email: payload.email },
   });
 
-  let isNewUser = false;
-
   if (userRecord) {
-    // Blocked account check
+
     if (userRecord.status === UserStatus.BLOCKED) {
       throw new AppError(
         httpStatus.FORBIDDEN,
         'Your account is blocked. Please contact support.',
       );
     }
+
+  
+    userRecord = await prisma.user.update({
+      where: { id: userRecord.id },
+      data: {
+        fcmToken: payload.fcmToken ?? userRecord.fcmToken,
+        image: payload.image ?? userRecord.image,
+      },
+    });
   } else {
-    // Create new user
-    const createdUser = await prisma.user.create({
+
+    userRecord = await prisma.user.create({
       data: {
         fullName: payload.fullName,
         email: payload.email,
         image: payload.image ?? null,
         status: UserStatus.ACTIVE,
-        role: payload.role,
+        role: payload.role || UserRoleEnum.MEMBER, // ডিফল্ট MEMBER
         fcmToken: payload.fcmToken ?? null,
         phoneNumber: payload.phoneNumber ?? null,
         address: payload.address ?? null,
-        isProfileComplete: payload.role === UserRoleEnum.MEMBER ? true : false,
-        isVerified: true,
+        plateForm: payload.plateForm,
+        isVerified: true, 
+    
+          isProfileComplete: (payload.role === "MEMBER" || !payload.role) ? true : false,
       },
     });
-
-    userRecord = createdUser;
-    isNewUser = true;
   }
 
-  // Update FCM token if provided (only for existing users)
-  if (payload.fcmToken && !isNewUser) {
-    await prisma.user.update({
-      where: { id: userRecord.id },
-      data: { fcmToken: payload.fcmToken },
-    });
-  }
-
-  // Build tokens
+  // ৪. টোকেন জেনারেট করা (JWT)
   const accessToken = await generateToken(
     {
       id: userRecord.id,
@@ -1089,19 +1179,18 @@ const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
     config.jwt.refresh_expires_in as string,
   );
 
-  // Build response
-return {
-  id: userRecord.id,
-  name: userRecord.fullName,
-  email: userRecord.email,
-  role: userRecord.role, 
-  image: userRecord.image,
-  isProfileComplete: userRecord.isProfileComplete,
-  accessToken,
-  refreshToken: refreshTokenValue,
+  // ৫. ফ্রন্টএন্ডের জন্য প্রপার রেসপন্স রিটার্ন
+  return {
+    id: userRecord.id,
+    name: userRecord.fullName,
+    email: userRecord.email,
+    role: userRecord.role,
+    image: userRecord.image,
+    isProfileComplete: userRecord.isProfileComplete,
+    accessToken,
+    refreshToken: refreshTokenValue,
+  };
 };
-};
-
 const updatePasswordIntoDb = async (payload: any) => {
   const userData = await prisma.user.findUnique({
     where: { email: payload.email },
