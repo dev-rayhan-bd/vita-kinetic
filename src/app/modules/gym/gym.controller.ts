@@ -6,6 +6,7 @@ import { gymService } from './gym.service';
 
 
 
+
 // const getNearbyGyms = catchAsync(async (req, res) => {
 //   const lat = Array.isArray(req.query.latitude)
 //     ? String(req.query.latitude[0])
