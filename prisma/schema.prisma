@@ -360,7 +360,7 @@ model Gym {
   // Relationships
   trainers Trainer[]
 
-  // ইনডেক্স এখানে হবে
+  
   @@index([latitude, longitude]) 
   @@map("gyms")
 }

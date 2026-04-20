@@ -235,8 +235,19 @@ const deleteAdmin = catchAsync(async (req, res) => {
     data: result,
   });
 });
+const toggleProductVisibility = catchAsync(async (req, res) => {
+  const { id } = req.params; 
+  const result = await adminService.toggleProductVisibilityFromDb(id);
 
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: `Product ${result.isActive ? 'unblocked' : 'blocked'} successfully`,
+    data: result,
+  });
+});
 export const adminController = {
+  toggleProductVisibility,
   getDashboardStats,
   getAllUsers,
   getAUser,

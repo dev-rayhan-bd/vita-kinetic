@@ -113,5 +113,9 @@ router.post(
 );
 
 router.delete('/all-admins/:id', auth(UserRoleEnum.SUPER_ADMIN), adminController.deleteAdmin);
-
+router.patch(
+  '/products/toggle-status/:id',
+  auth(UserRoleEnum.ADMIN, UserRoleEnum.SUPER_ADMIN),
+  adminController.toggleProductVisibility,
+);
 export const adminRoutes = router;

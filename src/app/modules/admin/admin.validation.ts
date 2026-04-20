@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import prisma from '../../utils/prisma';
+import httpStatus from 'http-status';
+import AppError from '../../errors/AppError';
 
 const createSchema = z.object({
   body: z.object({
@@ -48,7 +51,23 @@ const createAdminSchema = z.object({
     password: z.string().min(6, 'Password must be at least 6 characters long'),
   }),
 });
+// src/app/modules/admin/admin.service.ts
 
+const toggleProductStatus = async (productId: string) => {
+  const product = await prisma.product.findUnique({ where: { id: productId } });
+  
+  if (!product) {
+    throw new AppError(httpStatus.NOT_FOUND, 'Product not found');
+  }
+
+
+  return await  prisma.product.update({
+    where: { id: productId },
+    data: {
+      isActive: !product.isActive,
+    },
+  });
+};
 export const adminValidation = {
   createSchema,
   updateSchema,
