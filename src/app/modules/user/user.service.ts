@@ -1178,12 +1178,129 @@ const updateProfileImageIntoDB = async (
   return updatedUser;
 };
 
+// const trainerRegisterUserIntoDB = async (
+//   userId: string,
+//   payload: {
+//     trainerSpecialty: string[];
+//     experienceYears: number;
+//     trainerServiceType: string[];
+//     certifications?: Array<{
+//       certificationUrl: string;
+//       orgName: string;
+//       credentialNo: string;
+//       acceptance?: boolean;
+//     }>;
+//   },
+//   fileUrl: string,
+// ) => {
+//   // 1. Check if user exists
+//   const existingUser = await prisma.user.findUnique({
+//     where: { id: userId },
+//   });
+//   if (!existingUser) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'User not found!');
+//   }
+
+//   // 2. Create trainer profile with transaction for atomicity
+//   const trainerProfile = await prisma.$transaction(async tx => {
+//     const trainer = await tx.trainer.create({
+//       data: {
+//         userId: userId,
+//         experienceYears: payload.experienceYears,
+//       },
+//     });
+
+//     // 3. Create service types
+//     if (payload.trainerServiceType && payload.trainerServiceType.length > 0) {
+//       await tx.trainerServiceType.createMany({
+//         data: payload.trainerServiceType.map(serviceTypeId => ({
+//           trainerId: trainer.userId,
+//           serviceTypeId,
+//         })),
+//       });
+//     }
+
+//     // 4. Create specialties
+//     if (payload.trainerSpecialty && payload.trainerSpecialty.length > 0) {
+//       await tx.trainerSpecialty.createMany({
+//         data: payload.trainerSpecialty.map(specialtyId => ({
+//           trainerId: trainer.userId,
+//           specialtyId,
+//         })),
+//       });
+//     }
+
+//     // 5. Create certification(s)
+//     if (payload.certifications && payload.certifications.length > 0) {
+//       await tx.trainerCertification.createMany({
+//         data: payload.certifications.map(cert => ({
+//           trainerId: trainer.userId,
+//           userId,
+//           certificationUrl: cert.certificationUrl,
+//           orgName: cert.orgName,
+//           credentialNo: cert.credentialNo,
+//           acceptance: cert.acceptance ?? false,
+//         })),
+//       });
+//     } else if (fileUrl) {
+//       // Fallback: if no certifications provided but fileUrl exists
+//       await tx.trainerCertification.create({
+//         data: {
+//           trainerId: trainer.userId,
+//           userId,
+//           certificationUrl: fileUrl,
+//           orgName: 'Pending',
+//           credentialNo: 'Pending',
+//           acceptance: false,
+//         },
+//       });
+//     }
+
+//     return trainer;
+//   });
+
+//   // 6. Return complete trainer profile
+//   const result = await prisma.user.findUnique({
+//     where: { id: userId },
+//     include: {
+//       trainers: {
+//         include: {
+//           trainerSpecialties: {
+//             include: {
+//               specialty: {
+//                 select: {
+//                   id: true,
+//                   specialtyName: true,
+//                 },
+//               },
+//             },
+//           },
+//           trainerServiceTypes: {
+//             include: {
+//               serviceType: {
+//                 select: {
+//                   id: true,
+//                   serviceName: true,
+//                 },
+//               },
+//             },
+//           },
+//           certifications: true,
+//         },
+//       },
+//     },
+//   });
+
+//   return result;
+// };
+
+
 const trainerRegisterUserIntoDB = async (
   userId: string,
   payload: {
     trainerSpecialty: string[];
     experienceYears: number;
-    trainerServiceType: string[];
+    trainerServiceType?: string[]; // এখানে '?' যোগ করে অপশনাল করা হয়েছে
     certifications?: Array<{
       certificationUrl: string;
       orgName: string;
@@ -1210,7 +1327,8 @@ const trainerRegisterUserIntoDB = async (
       },
     });
 
-    // 3. Create service types
+    // 3. Create service types (Now Optional)
+    // যদি ফ্রন্টএন্ড থেকে trainerServiceType পাঠানো হয়, তবেই ডাটাবেসে সেভ হবে
     if (payload.trainerServiceType && payload.trainerServiceType.length > 0) {
       await tx.trainerServiceType.createMany({
         data: payload.trainerServiceType.map(serviceTypeId => ({
@@ -1259,7 +1377,7 @@ const trainerRegisterUserIntoDB = async (
     return trainer;
   });
 
-  // 6. Return complete trainer profile
+  // 6. Return complete trainer profile with all relations
   const result = await prisma.user.findUnique({
     where: { id: userId },
     include: {
@@ -1293,6 +1411,8 @@ const trainerRegisterUserIntoDB = async (
 
   return result;
 };
+
+
 
 const getUserProfileImageForDelete = async (userId: string) => {
   const userData = await prisma.user.findUnique({

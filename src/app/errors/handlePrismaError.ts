@@ -74,12 +74,22 @@ export const handlePrismaError = (
         errorDetails = { code: err.code, model: err.meta?.model };
         break;
 
-      case 'P2002':
-        statusCode = 409;
-        message = `A record with the same ${(err.meta?.target as string[])?.join(', ') || 'field'} already exists`;
-        errorDetails = { code: err.code, target: err.meta?.target };
-        break;
+      // case 'P2002':
+      //   statusCode = 409;
+      //   message = `A record with the same ${(err.meta?.target as string[])?.join(', ') || 'field'} already exists`;
+      //   errorDetails = { code: err.code, target: err.meta?.target };
+      //   break;
+case 'P2002':
+  statusCode = 409;
 
+  const target = err.meta?.target;
+  const targetField = Array.isArray(target) 
+    ? target.join(', ') 
+    : (typeof target === 'string' ? target : 'field');
+    
+  message = `A record with the same ${targetField} already exists`;
+  errorDetails = { code: err.code, target: err.meta?.target };
+  break;
       case 'P2003':
         statusCode = 400;
         message = `Foreign key constraint failed on field ${err.meta?.field_name}`;

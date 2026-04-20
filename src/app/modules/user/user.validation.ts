@@ -35,11 +35,7 @@ const trainerRegisterUser = z.object({
         required_error: 'Experience years is required!',
       })
       .transform(val => Number(val)),
-    trainerServiceType: z.array(
-      z.string({
-        required_error: 'Service type is required!',
-      }),
-    ),
+  trainerServiceType: z.array(z.string()).optional(),
   }),
 });
 
