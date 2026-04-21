@@ -114,4 +114,9 @@ router.post(
   UserControllers.chatImageUpload,
 );
 
+router.post(
+  '/trainer/delete-certifications',
+  auth(UserRoleEnum.TRAINER),
+  UserControllers.deleteMultipleCertifications
+);
 export const UserRouters = router;

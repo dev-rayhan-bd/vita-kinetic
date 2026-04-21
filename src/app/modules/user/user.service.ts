@@ -14,6 +14,7 @@ import verifyOtp from '../../utils/verifyOtp';
 import { image } from 'pdfkit';
 import { notificationService } from '../notification/notification.service';
 import { on } from 'node:events';
+import { deleteFileFromSpace } from '../../utils/deleteImage';
 
 // Initialize Stripe with your secret API key
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -504,6 +505,218 @@ const updateUserRoleStatusIntoDB = async (id: string, payload: any) => {
   return result;
 };
 
+// const updateTrainerProfileIntoDB = async (
+//   userId: string,
+//   payload: {
+//     trainerSpecialty?: string[];
+//     experienceYears?: number;
+//     trainerServiceType?: string[];
+//     bookingLink?: string;
+//     certifications?: Array<{
+//       certificationUrl: string;
+//       orgName: string;
+//       credentialNo: string;
+//       acceptance?: boolean;
+//     }>;
+//     gymName?: string;
+//     gymAddress?: string;
+//     googlePlaceId?: string;
+//     latitude?: number;
+//     longitude?: number;
+//   },
+//   fileUrl: {
+//     portfolio?: string[];
+//   },
+// ) => {
+//   // 1️⃣ Find trainer by userId (ownership check)
+//   const existingTrainer = await prisma.trainer.findUnique({
+//     where: { userId },
+//     include: {
+//       gym: true,
+//     },
+//   });
+
+//   if (!existingTrainer) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'Trainer profile not found!');
+//   }
+
+//   // 2️⃣ Build update data (partial update)
+//   const updateData: any = {
+//     ...(payload.experienceYears && {
+//       experienceYears: payload.experienceYears,
+//     }),
+//     ...payload.bookingLink && { bookingLink: payload.bookingLink },
+//     ...(fileUrl?.portfolio && {
+//       portfolio: fileUrl.portfolio,
+//     }),
+//   };
+
+//   const hasGymName = payload.gymName !== undefined;
+//   const hasGymAddress = payload.gymAddress !== undefined;
+//   const hasGooglePlaceId = payload.googlePlaceId !== undefined;
+//   const hasLatitude = payload.latitude !== undefined;
+//   const hasLongitude = payload.longitude !== undefined;
+
+//   const hasAnyGymField =
+//     hasGymName ||
+//     hasGymAddress ||
+//     hasGooglePlaceId ||
+//     hasLatitude ||
+//     hasLongitude;
+//   const hasAllGymFields =
+//     hasGymName &&
+//     hasGymAddress &&
+//     hasGooglePlaceId &&
+//     hasLatitude &&
+//     hasLongitude;
+
+//   if (hasAnyGymField && !hasAllGymFields) {
+//     throw new AppError(
+//       httpStatus.BAD_REQUEST,
+//       'gymName, gymAddress, googlePlaceId, latitude, and longitude must all be provided together.',
+//     );
+//   }
+
+//   // 3️⃣ Transaction for consistency
+//   const result = await prisma.$transaction(async tx => {
+//     if (hasAllGymFields) {
+//       const existingGym = await tx.gym.findUnique({
+//         where: {
+//           googlePlaceId: payload.googlePlaceId!,
+//         },
+//       });
+
+//       const gym =
+//         existingGym ||
+//         (await tx.gym.create({
+//           data: {
+//             gymName: payload.gymName!,
+//             gymAddress: payload.gymAddress!,
+//             googlePlaceId: payload.googlePlaceId!,
+//             latitude: payload.latitude!,
+//             longitude: payload.longitude!,
+//           },
+//         }));
+
+//       updateData.gymId = gym.id;
+//     }
+
+//     // Update trainer profile
+//     const updatedTrainer = await tx.trainer.update({
+//       where: { userId: existingTrainer.userId },
+//       data: updateData,
+//       include: {
+//         trainerSpecialties: {
+//           include: {
+//             specialty: true,
+//           },
+//         },
+//         trainerServiceTypes: {
+//           include: {
+//             serviceType: true,
+//           },
+//         },
+//         gym: true,
+//       },
+//     });
+
+//     // 4️⃣ Update service types (if provided)
+//     if (payload.trainerServiceType && payload.trainerServiceType.length > 0) {
+//       // Remove old mappings
+//       await tx.trainerServiceType.deleteMany({
+//         where: { trainerId: existingTrainer.userId },
+//       });
+
+//       // Insert new mappings
+//       await tx.trainerServiceType.createMany({
+//         data: payload.trainerServiceType.map(serviceTypeId => ({
+//           trainerId: existingTrainer.userId,
+//           serviceTypeId,
+//         })),
+//       });
+//     }
+//     // 5️⃣ Update specialties mapping if provided
+//     if (payload.trainerSpecialty && payload.trainerSpecialty.length > 0) {
+//       // Remove old mappings
+//       await tx.trainerSpecialty.deleteMany({
+//         where: { trainerId: existingTrainer.userId },
+//       });
+//       // Insert new mappings
+//       await tx.trainerSpecialty.createMany({
+//         data: payload.trainerSpecialty.map(specialtyId => ({
+//           trainerId: existingTrainer.userId,
+//           specialtyId,
+//         })),
+//       });
+//     }
+
+//     // 6️⃣ Update certifications if provided
+//     if (payload.certifications && payload.certifications.length > 0) {
+//       // Filter out certifications without URLs
+//       const validCertifications = payload.certifications.filter(
+//         cert => cert.certificationUrl && cert.certificationUrl.trim().length > 0
+//       );
+
+//       // Remove old certifications
+//       await tx.trainerCertification.deleteMany({
+//         where: { trainerId: existingTrainer.userId },
+//       });
+
+//       // Create new certifications only if valid ones exist
+//       if (validCertifications.length > 0) {
+//         await tx.trainerCertification.createMany({
+//           data: validCertifications.map(cert => ({
+//             trainerId: existingTrainer.userId,
+//             userId,
+//             certificationUrl: cert.certificationUrl,
+//             orgName: cert.orgName,
+//             credentialNo: cert.credentialNo,
+//             acceptance: cert.acceptance ?? false,
+//           })),
+//         });
+//       }
+//     }
+
+//     // Fetch complete trainer profile with all relations
+//     const completeTrainer = await tx.trainer.findUnique({
+//       where: { userId: existingTrainer.userId },
+//       include: {
+//         user: true,
+//         gym: true,
+//         trainerSpecialties: {
+//           include: {
+//             specialty: true,
+//           },
+//         },
+//         trainerServiceTypes: {
+//           include: {
+//             serviceType: true,
+//           },
+//         },
+//       },
+//     });
+
+//     // Fetch certifications separately
+//     const certifications = await tx.trainerCertification.findMany({
+//       where: { trainerId: existingTrainer.userId },
+//     });
+
+//     return {
+//       ...completeTrainer,
+//       certifications,
+//     };
+//   });
+
+//   await notificationService.sendNotification(
+//     'Profile Updated',
+//     'Your trainer profile has been updated successfully.',
+//     userId,
+//   );
+
+//   return result;
+// };
+
+
 const updateTrainerProfileIntoDB = async (
   userId: string,
   payload: {
@@ -512,10 +725,10 @@ const updateTrainerProfileIntoDB = async (
     trainerServiceType?: string[];
     bookingLink?: string;
     certifications?: Array<{
-      certificationUrl: string;
-      orgName: string;
-      credentialNo: string;
-      acceptance?: boolean;
+      id?: string;
+      certificationUrl?: string;
+      orgName?: string;
+      credentialNo?: string;
     }>;
     gymName?: string;
     gymAddress?: string;
@@ -527,193 +740,142 @@ const updateTrainerProfileIntoDB = async (
     portfolio?: string[];
   },
 ) => {
-  // 1️⃣ Find trainer by userId (ownership check)
   const existingTrainer = await prisma.trainer.findUnique({
     where: { userId },
-    include: {
-      gym: true,
-    },
   });
 
   if (!existingTrainer) {
     throw new AppError(httpStatus.NOT_FOUND, 'Trainer profile not found!');
   }
 
-  // 2️⃣ Build update data (partial update)
-  const updateData: any = {
-    ...(payload.experienceYears && {
-      experienceYears: payload.experienceYears,
-    }),
-    ...payload.bookingLink && { bookingLink: payload.bookingLink },
-    ...(fileUrl?.portfolio && {
-      portfolio: fileUrl.portfolio,
-    }),
-  };
-
-  const hasGymName = payload.gymName !== undefined;
-  const hasGymAddress = payload.gymAddress !== undefined;
-  const hasGooglePlaceId = payload.googlePlaceId !== undefined;
-  const hasLatitude = payload.latitude !== undefined;
-  const hasLongitude = payload.longitude !== undefined;
-
-  const hasAnyGymField =
-    hasGymName ||
-    hasGymAddress ||
-    hasGooglePlaceId ||
-    hasLatitude ||
-    hasLongitude;
-  const hasAllGymFields =
-    hasGymName &&
-    hasGymAddress &&
-    hasGooglePlaceId &&
-    hasLatitude &&
-    hasLongitude;
-
-  if (hasAnyGymField && !hasAllGymFields) {
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      'gymName, gymAddress, googlePlaceId, latitude, and longitude must all be provided together.',
-    );
-  }
-
-  // 3️⃣ Transaction for consistency
   const result = await prisma.$transaction(async tx => {
-    if (hasAllGymFields) {
-      const existingGym = await tx.gym.findUnique({
-        where: {
+
+    const updateData: any = {};
+    if (payload.experienceYears) updateData.experienceYears = payload.experienceYears;
+    if (payload.bookingLink) updateData.bookingLink = payload.bookingLink;
+  
+    if (fileUrl?.portfolio && fileUrl.portfolio.length > 0) {
+      updateData.portfolio = [...(existingTrainer.portfolio || []), ...fileUrl.portfolio];
+    }
+
+    if (payload.gymName && payload.googlePlaceId) {
+      const existingGym = await tx.gym.findUnique({ where: { googlePlaceId: payload.googlePlaceId } });
+      const gym = existingGym || await tx.gym.create({
+        data: {
+          gymName: payload.gymName!,
+          gymAddress: payload.gymAddress!,
           googlePlaceId: payload.googlePlaceId!,
+          latitude: payload.latitude!,
+          longitude: payload.longitude!,
         },
       });
-
-      const gym =
-        existingGym ||
-        (await tx.gym.create({
-          data: {
-            gymName: payload.gymName!,
-            gymAddress: payload.gymAddress!,
-            googlePlaceId: payload.googlePlaceId!,
-            latitude: payload.latitude!,
-            longitude: payload.longitude!,
-          },
-        }));
-
       updateData.gymId = gym.id;
     }
 
-    // Update trainer profile
     const updatedTrainer = await tx.trainer.update({
-      where: { userId: existingTrainer.userId },
+      where: { userId },
       data: updateData,
-      include: {
-        trainerSpecialties: {
-          include: {
-            specialty: true,
-          },
-        },
-        trainerServiceTypes: {
-          include: {
-            serviceType: true,
-          },
-        },
-        gym: true,
-      },
     });
 
-    // 4️⃣ Update service types (if provided)
-    if (payload.trainerServiceType && payload.trainerServiceType.length > 0) {
-      // Remove old mappings
-      await tx.trainerServiceType.deleteMany({
-        where: { trainerId: existingTrainer.userId },
-      });
-
-      // Insert new mappings
+  
+    if (payload.trainerServiceType) {
+      await tx.trainerServiceType.deleteMany({ where: { trainerId: userId } });
       await tx.trainerServiceType.createMany({
-        data: payload.trainerServiceType.map(serviceTypeId => ({
-          trainerId: existingTrainer.userId,
-          serviceTypeId,
-        })),
+        data: payload.trainerServiceType.map(id => ({ trainerId: userId, serviceTypeId: id }))
       });
     }
-    // 5️⃣ Update specialties mapping if provided
-    if (payload.trainerSpecialty && payload.trainerSpecialty.length > 0) {
-      // Remove old mappings
-      await tx.trainerSpecialty.deleteMany({
-        where: { trainerId: existingTrainer.userId },
-      });
-      // Insert new mappings
+
+
+    if (payload.trainerSpecialty) {
+      await tx.trainerSpecialty.deleteMany({ where: { trainerId: userId } });
       await tx.trainerSpecialty.createMany({
-        data: payload.trainerSpecialty.map(specialtyId => ({
-          trainerId: existingTrainer.userId,
-          specialtyId,
-        })),
+        data: payload.trainerSpecialty.map(id => ({ trainerId: userId, specialtyId: id }))
       });
     }
 
-    // 6️⃣ Update certifications if provided
+
     if (payload.certifications && payload.certifications.length > 0) {
-      // Filter out certifications without URLs
-      const validCertifications = payload.certifications.filter(
-        cert => cert.certificationUrl && cert.certificationUrl.trim().length > 0
-      );
-
-      // Remove old certifications
-      await tx.trainerCertification.deleteMany({
-        where: { trainerId: existingTrainer.userId },
-      });
-
-      // Create new certifications only if valid ones exist
-      if (validCertifications.length > 0) {
-        await tx.trainerCertification.createMany({
-          data: validCertifications.map(cert => ({
-            trainerId: existingTrainer.userId,
-            userId,
-            certificationUrl: cert.certificationUrl,
-            orgName: cert.orgName,
-            credentialNo: cert.credentialNo,
-            acceptance: cert.acceptance ?? false,
-          })),
-        });
+      for (const cert of payload.certifications) {
+        if (cert.id) {
+     
+          await tx.trainerCertification.update({
+            where: { id: cert.id, trainerId: userId },
+            data: {
+              orgName: cert.orgName,
+              credentialNo: cert.credentialNo,
+              certificationUrl: cert.certificationUrl,
+              acceptance: false,
+            }
+          });
+        } else {
+          await tx.trainerCertification.create({
+            data: {
+              trainerId: userId,
+              userId: userId,
+              certificationUrl: cert.certificationUrl!,
+              orgName: cert.orgName || 'N/A',
+              credentialNo: cert.credentialNo || 'N/A',
+            }
+          });
+        }
       }
     }
 
-    // Fetch complete trainer profile with all relations
-    const completeTrainer = await tx.trainer.findUnique({
-      where: { userId: existingTrainer.userId },
+
+    return await tx.trainer.findUnique({
+      where: { userId },
       include: {
-        user: true,
         gym: true,
-        trainerSpecialties: {
-          include: {
-            specialty: true,
-          },
-        },
-        trainerServiceTypes: {
-          include: {
-            serviceType: true,
-          },
-        },
-      },
+        trainerSpecialties: { include: { specialty: true } },
+        trainerServiceTypes: { include: { serviceType: true } },
+        certifications: true,
+      }
     });
-
-    // Fetch certifications separately
-    const certifications = await tx.trainerCertification.findMany({
-      where: { trainerId: existingTrainer.userId },
-    });
-
-    return {
-      ...completeTrainer,
-      certifications,
-    };
   });
 
-  await notificationService.sendNotification(
-    'Profile Updated',
-    'Your trainer profile has been updated successfully.',
-    userId,
-  );
-
+  await notificationService.sendNotification('Profile Updated', 'Your profile is updated.', userId);
   return result;
 };
+
+
+const deleteMultipleTrainerCertificationsFromDB = async (userId: string, certIds: string[]) => {
+
+  const certs = await prisma.trainerCertification.findMany({
+    where: {
+      id: { in: certIds },
+      trainerId: userId,
+    },
+  });
+
+  if (certs.length === 0) {
+    throw new AppError(httpStatus.NOT_FOUND, 'No matching certifications found or unauthorized');
+  }
+
+
+  for (const cert of certs) {
+    if (cert.certificationUrl) {
+      try {
+        await deleteFileFromSpace(cert.certificationUrl);
+      } catch (error) {
+        console.error(`Failed to delete file from S3: ${cert.certificationUrl}`, error);
+      }
+    }
+  }
+
+  const deleteResult = await prisma.trainerCertification.deleteMany({
+    where: {
+      id: { in: certIds },
+      trainerId: userId,
+    },
+  });
+
+  return deleteResult;
+};
+;
+
+
+
+
 
 const changePassword = async (
   user: any,
@@ -1156,7 +1318,7 @@ const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
     });
   }
 
-  // ৪. টোকেন জেনারেট করা (JWT)
+
   const accessToken = await generateToken(
     {
       id: userRecord.id,
@@ -1525,8 +1687,36 @@ const getTrainerProfileFilesForDelete = async (userId: string) => {
   return trainerData;
 };
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 export const UserServices = {
   registerUserIntoDB,
+
+  deleteMultipleTrainerCertificationsFromDB,
   trainerRegisterUserIntoDB,
   getMyProfileFromDB,
   getMyProfileForSellerFromDB,

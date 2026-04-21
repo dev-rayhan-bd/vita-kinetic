@@ -319,6 +319,25 @@ const chatImageUpload = catchAsync(async (req, res) => {
   });
 });
 
+const deleteMultipleCertifications = catchAsync(async (req, res) => {
+  const user = req.user as any;
+  const { ids } = req.body;
+
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    throw new AppError(httpStatus.BAD_REQUEST, 'Please provide an array of certification IDs');
+  }
+
+  const result = await UserServices.deleteMultipleTrainerCertificationsFromDB(user.id, ids);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: `${result.count} certifications deleted successfully`,
+    data: result,
+  });
+});
+
+
 
 export const UserControllers = {
   registerUser,
@@ -337,5 +356,5 @@ export const UserControllers = {
   updateProfileImage,
   chatImageUpload,
   updateTrainerProfile,
-  getMyTrainerProfile
+  getMyTrainerProfile,deleteMultipleCertifications
 };
