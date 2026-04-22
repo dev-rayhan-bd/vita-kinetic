@@ -1174,7 +1174,7 @@ interface SocialLoginPayload {
 }
 
 // const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
-//   // Prevent creating ADMIN via social sign-up
+
 //   if (
 //     payload.role === UserRoleEnum.ADMIN ||
 //     payload.role === UserRoleEnum.SUPER_ADMIN
@@ -1185,51 +1185,49 @@ interface SocialLoginPayload {
 //     );
 //   }
 
-//   // Try to find existing user including roles
+
 //   let userRecord = await prisma.user.findUnique({
 //     where: { email: payload.email },
 //   });
 
-//   let isNewUser = false;
-
 //   if (userRecord) {
-//     // Blocked account check
+
 //     if (userRecord.status === UserStatus.BLOCKED) {
 //       throw new AppError(
 //         httpStatus.FORBIDDEN,
 //         'Your account is blocked. Please contact support.',
 //       );
 //     }
+
+  
+//     userRecord = await prisma.user.update({
+//       where: { id: userRecord.id },
+//       data: {
+//         fcmToken: payload.fcmToken ?? userRecord.fcmToken,
+//         image: payload.image ?? userRecord.image,
+//       },
+//     });
 //   } else {
-//     // Create new user
-//     const createdUser = await prisma.user.create({
+
+//     userRecord = await prisma.user.create({
 //       data: {
 //         fullName: payload.fullName,
 //         email: payload.email,
 //         image: payload.image ?? null,
 //         status: UserStatus.ACTIVE,
-//         role: payload.role,
+//         role: payload.role || UserRoleEnum.MEMBER, // ডিফল্ট MEMBER
 //         fcmToken: payload.fcmToken ?? null,
 //         phoneNumber: payload.phoneNumber ?? null,
 //         address: payload.address ?? null,
-//         isProfileComplete: payload.role === UserRoleEnum.MEMBER ? true : false,
-//         isVerified: true,
+//         plateForm: payload.plateForm,
+//         isVerified: true, 
+    
+//           isProfileComplete: (payload.role === "MEMBER" || !payload.role) ? true : false,
 //       },
 //     });
-
-//     userRecord = createdUser;
-//     isNewUser = true;
 //   }
 
-//   // Update FCM token if provided (only for existing users)
-//   if (payload.fcmToken && !isNewUser) {
-//     await prisma.user.update({
-//       where: { id: userRecord.id },
-//       data: { fcmToken: payload.fcmToken },
-//     });
-//   }
 
-//   // Build tokens
 //   const accessToken = await generateToken(
 //     {
 //       id: userRecord.id,
@@ -1252,18 +1250,19 @@ interface SocialLoginPayload {
 //     config.jwt.refresh_expires_in as string,
 //   );
 
-//   // Build response
-// return {
-//   id: userRecord.id,
-//   name: userRecord.fullName,
-//   email: userRecord.email,
-//   role: userRecord.role, 
-//   image: userRecord.image,
-//   isProfileComplete: userRecord.isProfileComplete,
-//   accessToken,
-//   refreshToken: refreshTokenValue,
+//   // ৫. ফ্রন্টএন্ডের জন্য প্রপার রেসপন্স রিটার্ন
+//   return {
+//     id: userRecord.id,
+//     name: userRecord.fullName,
+//     email: userRecord.email,
+//     role: userRecord.role,
+//     image: userRecord.image,
+//     isProfileComplete: userRecord.isProfileComplete,
+//     accessToken,
+//     refreshToken: refreshTokenValue,
+//   };
 // };
-// };
+
 const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
 
   if (
@@ -1299,6 +1298,11 @@ const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
       },
     });
   } else {
+ 
+    const roleToSet = payload.role || UserRoleEnum.MEMBER;
+    
+  
+    const completeStatus = roleToSet === UserRoleEnum.MEMBER ? true : false;
 
     userRecord = await prisma.user.create({
       data: {
@@ -1306,14 +1310,13 @@ const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
         email: payload.email,
         image: payload.image ?? null,
         status: UserStatus.ACTIVE,
-        role: payload.role || UserRoleEnum.MEMBER, // ডিফল্ট MEMBER
+        role: roleToSet,
         fcmToken: payload.fcmToken ?? null,
         phoneNumber: payload.phoneNumber ?? null,
         address: payload.address ?? null,
         plateForm: payload.plateForm,
         isVerified: true, 
-    
-          isProfileComplete: (payload.role === "MEMBER" || !payload.role) ? true : false,
+        isProfileComplete: completeStatus,
       },
     });
   }
@@ -1341,18 +1344,19 @@ const socialLoginIntoDB = async (payload: SocialLoginPayload) => {
     config.jwt.refresh_expires_in as string,
   );
 
-  // ৫. ফ্রন্টএন্ডের জন্য প্রপার রেসপন্স রিটার্ন
+
   return {
     id: userRecord.id,
     name: userRecord.fullName,
     email: userRecord.email,
     role: userRecord.role,
     image: userRecord.image,
-    isProfileComplete: userRecord.isProfileComplete,
+    isProfileComplete: userRecord.isProfileComplete, // এখন এটি ডাটাবেসের লেটেস্ট ভ্যালু দিবে
     accessToken,
     refreshToken: refreshTokenValue,
   };
 };
+
 const updatePasswordIntoDb = async (payload: any) => {
   const userData = await prisma.user.findUnique({
     where: { email: payload.email },
@@ -1429,12 +1433,14 @@ const updateProfileImageIntoDB = async (
   return updatedUser;
 };
 
+
+
 // const trainerRegisterUserIntoDB = async (
 //   userId: string,
 //   payload: {
 //     trainerSpecialty: string[];
 //     experienceYears: number;
-//     trainerServiceType: string[];
+//     trainerServiceType?: string[]; 
 //     certifications?: Array<{
 //       certificationUrl: string;
 //       orgName: string;
@@ -1461,7 +1467,8 @@ const updateProfileImageIntoDB = async (
 //       },
 //     });
 
-//     // 3. Create service types
+//     // 3. Create service types (Now Optional)
+//     // যদি ফ্রন্টএন্ড থেকে trainerServiceType পাঠানো হয়, তবেই ডাটাবেসে সেভ হবে
 //     if (payload.trainerServiceType && payload.trainerServiceType.length > 0) {
 //       await tx.trainerServiceType.createMany({
 //         data: payload.trainerServiceType.map(serviceTypeId => ({
@@ -1510,7 +1517,7 @@ const updateProfileImageIntoDB = async (
 //     return trainer;
 //   });
 
-//   // 6. Return complete trainer profile
+//   // 6. Return complete trainer profile with all relations
 //   const result = await prisma.user.findUnique({
 //     where: { id: userId },
 //     include: {
@@ -1545,13 +1552,12 @@ const updateProfileImageIntoDB = async (
 //   return result;
 // };
 
-
 const trainerRegisterUserIntoDB = async (
   userId: string,
   payload: {
     trainerSpecialty: string[];
     experienceYears: number;
-    trainerServiceType?: string[]; // এখানে '?' যোগ করে অপশনাল করা হয়েছে
+    trainerServiceType?: string[];
     certifications?: Array<{
       certificationUrl: string;
       orgName: string;
@@ -1569,40 +1575,47 @@ const trainerRegisterUserIntoDB = async (
     throw new AppError(httpStatus.NOT_FOUND, 'User not found!');
   }
 
-  // 2. Create trainer profile with transaction for atomicity
-  const trainerProfile = await prisma.$transaction(async tx => {
+  // 2. Start transaction for data consistency
+  const trainerProfile = await prisma.$transaction(async (tx) => {
+    // A. Create the base trainer profile
     const trainer = await tx.trainer.create({
       data: {
         userId: userId,
-        experienceYears: payload.experienceYears,
+        experienceYears: Number(payload.experienceYears),
       },
     });
 
-    // 3. Create service types (Now Optional)
-    // যদি ফ্রন্টএন্ড থেকে trainerServiceType পাঠানো হয়, তবেই ডাটাবেসে সেভ হবে
+    // B. IMPORTANT FIX: Update the User record to mark profile as complete
+    // This ensures that future logins (social or normal) will return isProfileComplete: true
+    await tx.user.update({
+      where: { id: userId },
+      data: { isProfileComplete: true },
+    });
+
+    // C. Create service types (Optional)
     if (payload.trainerServiceType && payload.trainerServiceType.length > 0) {
       await tx.trainerServiceType.createMany({
-        data: payload.trainerServiceType.map(serviceTypeId => ({
+        data: payload.trainerServiceType.map((serviceTypeId) => ({
           trainerId: trainer.userId,
           serviceTypeId,
         })),
       });
     }
 
-    // 4. Create specialties
+    // D. Create specialties
     if (payload.trainerSpecialty && payload.trainerSpecialty.length > 0) {
       await tx.trainerSpecialty.createMany({
-        data: payload.trainerSpecialty.map(specialtyId => ({
+        data: payload.trainerSpecialty.map((specialtyId) => ({
           trainerId: trainer.userId,
           specialtyId,
         })),
       });
     }
 
-    // 5. Create certification(s)
+    // E. Create certifications
     if (payload.certifications && payload.certifications.length > 0) {
       await tx.trainerCertification.createMany({
-        data: payload.certifications.map(cert => ({
+        data: payload.certifications.map((cert) => ({
           trainerId: trainer.userId,
           userId,
           certificationUrl: cert.certificationUrl,
@@ -1612,7 +1625,7 @@ const trainerRegisterUserIntoDB = async (
         })),
       });
     } else if (fileUrl) {
-      // Fallback: if no certifications provided but fileUrl exists
+      // Fallback: use provided fileUrl if no certifications array exists
       await tx.trainerCertification.create({
         data: {
           trainerId: trainer.userId,
@@ -1628,7 +1641,7 @@ const trainerRegisterUserIntoDB = async (
     return trainer;
   });
 
-  // 6. Return complete trainer profile with all relations
+  // 3. Return the complete trainer profile with all nested relations
   const result = await prisma.user.findUnique({
     where: { id: userId },
     include: {
@@ -1662,8 +1675,6 @@ const trainerRegisterUserIntoDB = async (
 
   return result;
 };
-
-
 
 const getUserProfileImageForDelete = async (userId: string) => {
   const userData = await prisma.user.findUnique({

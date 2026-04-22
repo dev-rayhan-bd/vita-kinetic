@@ -24,7 +24,7 @@ const loginUserFromDB = async (payload: {
 
   // Generic error to avoid user enumeration attack
   if (!user || user.isDeleted) {
-    throw new AppError(httpStatus.UNAUTHORIZED, 'Invalid email or password');
+     throw new AppError(httpStatus.NOT_FOUND, 'User not found!');
   }
 
   if (!user.password) {
