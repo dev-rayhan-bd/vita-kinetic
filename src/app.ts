@@ -42,6 +42,8 @@ app.use(
     origin: [
       'http://localhost:3001',
       'http://localhost:3000',
+      'https://vitakinetic.com',
+      'https://dashboard.vitakinetic.com',
       'http://localhost:5173',
       'http://10.10.20.25:3000',
       'http://10.10.20.20:5173',
