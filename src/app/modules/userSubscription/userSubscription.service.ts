@@ -239,139 +239,231 @@ const createUserSubscriptionIntoDb = async (
 };
 
 // NEW: Lightweight function specifically for webhook
+// const createUserSubscriptionFromWebhook = async (
+//   userId: string,
+//   subscriptionOfferId: string,
+//   stripeSubscriptionId: string,
+//   current_period_start: number,
+//   current_period_end: number,
+// ) => {
+//   // Check for existing subscription
+//   const existingSubscription = await prisma.userSubscription.findFirst({
+//     where: {
+//       userId: userId,
+//       endDate: {
+//         gt: new Date(),
+//       },
+//       paymentStatus: PaymentStatus.COMPLETED,
+//     },
+//   });
+
+//   if (existingSubscription) {
+//     throw new AppError(
+//       httpStatus.BAD_REQUEST,
+//       'An active subscription already exists for this user',
+//     );
+//   }
+
+//   // Get user
+//   const user = await prisma.user.findUnique({
+//     where: {
+//       id: userId,
+//       role: UserRoleEnum.TRAINER,
+//       status: UserStatus.ACTIVE,
+//     },
+//     select: {
+//       id: true,
+//       fullName: true,
+//       email: true,
+//       stripeCustomerId: true,
+//     },
+//   });
+
+//   if (!user) {
+//     throw new AppError(httpStatus.BAD_REQUEST, 'User not found or inactive');
+//   }
+
+//   // Get subscription offer
+//   const subscriptionOffer = await prisma.subscriptionOffer.findUnique({
+//     where: { id: subscriptionOfferId },
+//   });
+
+//   if (!subscriptionOffer) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'Subscription offer not found');
+//   }
+
+//   // Get subscription details from Stripe (no modifications, just reading)
+//   const subscription = await stripe.subscriptions.retrieve(
+//     stripeSubscriptionId,
+//     {
+//       expand: ['latest_invoice'],
+//     },
+//   );
+
+//   const startDate = new Date(current_period_start * 1000);
+//   const endDate = new Date(current_period_end * 1000);
+
+//   // const latestInvoice = subscription.latest_invoice as any;
+
+//   // Only database operations in transaction
+//   const result = await prisma.$transaction(
+//     async tx => {
+//       const createdSubscription = await tx.userSubscription.create({
+//         data: {
+//           userId: user.id,
+//           subscriptionOfferId: subscriptionOffer.id,
+//           startDate: startDate,
+//           endDate: endDate,
+//           stripeSubscriptionId: subscription.id,
+//           paymentStatus: PaymentStatus.COMPLETED,
+//         },
+//       });
+
+//       // await tx.payment.create({
+//       //   data: {
+//       //     stripeSubscriptionId: subscription.id,
+//       //     paymentAmount: subscriptionOffer.price,
+//       //     amountProvider: user.stripeCustomerId!,
+//       //     status: PaymentStatus.COMPLETED,
+//       //     invoiceId: latestInvoice?.id,
+//       //     user: {
+//       //       connect: { id: userId },
+//       //     },
+//       //   },
+//       // });
+
+//       await tx.user.update({
+//         where: { id: userId },
+//         data: {
+//           isProfileComplete: true, // Subscription completion means profile is complete
+//           isSubscribed: true,
+//           subscriptionEnd: endDate,
+//           subscriptionPlan: subscriptionOffer.planType,
+//           stripeSubscriptionId: subscription.id,
+//         },
+//       });
+
+//       // Generate and create unique referral code for the user
+//       const referralCode = generateReferralCode(user.id, user.fullName);
+      
+//       // Check if referral already exists for this user
+//       const existingReferral = await tx.referral.findFirst({
+//         where: { userId: user.id },
+//       });
+
+//       if (!existingReferral) {
+//         // Create referral code entry
+//         await tx.referral.create({
+//           data: {
+//             userId: user.id,
+//             referralCode: referralCode,
+//           },
+//         });
+//       }
+
+//       return createdSubscription;
+//     },
+//     {
+//       timeout: 10000,
+//     },
+//   );
+
+//   return result;
+// };
 const createUserSubscriptionFromWebhook = async (
   userId: string,
   subscriptionOfferId: string,
   stripeSubscriptionId: string,
-  current_period_start: number,
-  current_period_end: number,
+  current_period_start: number, 
+  current_period_end: number,   
 ) => {
-  // Check for existing subscription
-  const existingSubscription = await prisma.userSubscription.findFirst({
-    where: {
-      userId: userId,
-      endDate: {
-        gt: new Date(),
-      },
-      paymentStatus: PaymentStatus.COMPLETED,
-    },
-  });
 
-  if (existingSubscription) {
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      'An active subscription already exists for this user',
-    );
-  }
-
-  // Get user
   const user = await prisma.user.findUnique({
-    where: {
-      id: userId,
-      role: UserRoleEnum.TRAINER,
-      status: UserStatus.ACTIVE,
-    },
-    select: {
-      id: true,
-      fullName: true,
-      email: true,
-      stripeCustomerId: true,
-    },
+    where: { id: userId, status: UserStatus.ACTIVE },
+    select: { id: true, fullName: true, email: true }
   });
 
-  if (!user) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User not found or inactive');
-  }
-
-  // Get subscription offer
   const subscriptionOffer = await prisma.subscriptionOffer.findUnique({
     where: { id: subscriptionOfferId },
   });
 
-  if (!subscriptionOffer) {
-    throw new AppError(httpStatus.NOT_FOUND, 'Subscription offer not found');
+  if (!user || !subscriptionOffer) {
+    throw new AppError(httpStatus.NOT_FOUND, 'User or Subscription Offer not found');
   }
 
-  // Get subscription details from Stripe (no modifications, just reading)
-  const subscription = await stripe.subscriptions.retrieve(
-    stripeSubscriptionId,
-    {
-      expand: ['latest_invoice'],
-    },
-  );
 
-  // const startDate = new Date(current_period_start * 1000);
-  // const endDate = new Date(current_period_end * 1000);
-const startDate = new Date((subscription as any).current_period_start * 1000);
-const endDate = new Date((subscription as any).current_period_end * 1000);
-  // const latestInvoice = subscription.latest_invoice as any;
+  const startDate = new Date(current_period_start * 1000);
+  const endDate = new Date(current_period_end * 1000);
 
-  // Only database operations in transaction
-  const result = await prisma.$transaction(
-    async tx => {
-      const createdSubscription = await tx.userSubscription.create({
+  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+    console.error('❌ Critical: Invalid timestamps received from Stripe');
+    throw new Error('Invalid subscription period timestamps');
+  }
+
+  // (Atomic update)data transaction
+  return await prisma.$transaction(async (tx) => {
+
+    const existingSub = await tx.userSubscription.findUnique({
+      where: { stripeSubscriptionId },
+    });
+
+    let createdSubscription;
+
+    if (existingSub) {
+  
+      createdSubscription = await tx.userSubscription.update({
+        where: { stripeSubscriptionId },
+        data: {
+          endDate: endDate,
+          paymentStatus: 'COMPLETED',
+        },
+      });
+    } else {
+  
+      createdSubscription = await tx.userSubscription.create({
         data: {
           userId: user.id,
           subscriptionOfferId: subscriptionOffer.id,
           startDate: startDate,
           endDate: endDate,
-          stripeSubscriptionId: subscription.id,
-          paymentStatus: PaymentStatus.COMPLETED,
+          stripeSubscriptionId: stripeSubscriptionId,
+          paymentStatus: 'COMPLETED',
         },
       });
+    }
 
-      // await tx.payment.create({
-      //   data: {
-      //     stripeSubscriptionId: subscription.id,
-      //     paymentAmount: subscriptionOffer.price,
-      //     amountProvider: user.stripeCustomerId!,
-      //     status: PaymentStatus.COMPLETED,
-      //     invoiceId: latestInvoice?.id,
-      //     user: {
-      //       connect: { id: userId },
-      //     },
-      //   },
-      // });
 
-      await tx.user.update({
-        where: { id: userId },
-        data: {
-          isProfileComplete: true, // Subscription completion means profile is complete
-          isSubscribed: true,
-          subscriptionEnd: endDate,
-          subscriptionPlan: subscriptionOffer.planType,
-          stripeSubscriptionId: subscription.id,
-        },
-      });
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        isSubscribed: true,
+        subscriptionEnd: endDate,
+        subscriptionPlan: subscriptionOffer.planType, // TRAINER_PRO
+        isProfileComplete: true,
+        stripeSubscriptionId: stripeSubscriptionId,
+      },
+    });
 
-      // Generate and create unique referral code for the user
+   
+    const existingReferral = await tx.referral.findFirst({
+      where: { userId: user.id },
+    });
+
+    if (!existingReferral) {
       const referralCode = generateReferralCode(user.id, user.fullName);
-      
-      // Check if referral already exists for this user
-      const existingReferral = await tx.referral.findFirst({
-        where: { userId: user.id },
+      await tx.referral.create({
+        data: {
+          userId: user.id,
+          referralCode: referralCode,
+        },
       });
+    }
 
-      if (!existingReferral) {
-        // Create referral code entry
-        await tx.referral.create({
-          data: {
-            userId: user.id,
-            referralCode: referralCode,
-          },
-        });
-      }
-
-      return createdSubscription;
-    },
-    {
-      timeout: 10000,
-    },
-  );
-
-  return result;
+    return createdSubscription;
+  }, {
+    timeout: 15000, 
+  });
 };
-
 const getTrainerSubscriptionPlanFromDb = async (userId: string) => {
   const user = await prisma.user.findUnique({
     where: { id: userId },
