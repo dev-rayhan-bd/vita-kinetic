@@ -52,7 +52,7 @@ export const uploadFileToSpaceForUpdate = async (
 const updateMulterUpload = multer({
   storage: multer.memoryStorage(), // Store file in memory (buffer)
   limits: {
-    fileSize: 5 * 1024 * 1024, // Optional: limit file size (5MB in this example)
+    fileSize: 100 * 1024 * 1024, // Optional: limit file size (100MB in this example)
   },
 });
 
