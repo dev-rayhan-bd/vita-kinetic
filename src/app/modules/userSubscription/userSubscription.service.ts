@@ -300,8 +300,10 @@ const createUserSubscriptionFromWebhook = async (
     },
   );
 
-  const startDate = new Date(current_period_start * 1000);
-  const endDate = new Date(current_period_end * 1000);
+  // const startDate = new Date(current_period_start * 1000);
+  // const endDate = new Date(current_period_end * 1000);
+const startDate = new Date((subscription as any).current_period_start * 1000);
+const endDate = new Date((subscription as any).current_period_end * 1000);
   // const latestInvoice = subscription.latest_invoice as any;
 
   // Only database operations in transaction
