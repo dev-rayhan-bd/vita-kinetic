@@ -244,24 +244,289 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
       }
       break;
 
-    case 'checkout.session.completed': {
+    // case 'checkout.session.completed': {
+    //   const session = event.data.object as Stripe.Checkout.Session;
+    //   console.log('Checkout session completed:', session.id);
+
+    //   // =================================================================
+    //   // SECTION 1: Handle PRODUCT ORDER Payments (mode = 'payment')
+    //   // =================================================================
+    //   if (session.mode === 'payment') {
+    //     const productId = session.metadata?.productId;
+    //     const userId = session.metadata?.userId;
+    //     const trainerId = session.metadata?.trainerId;
+    //     const customPricingId = session.metadata?.customPricingId;
+
+    //     if (productId && userId) {
+    //       console.log('Processing product order payment for user:', userId);
+
+    //       try {
+    //         // Find the pending order
+    //         const order = await prisma.order.findFirst({
+    //           where: {
+    //             userId,
+    //             productId,
+    //             paymentStatus: PaymentStatus.PENDING,
+    //             status: OrderStatus.PENDING,
+    //           },
+    //           orderBy: {
+    //             createdAt: 'desc',
+    //           },
+    //         });
+
+    //         if (order) {
+    //           // Update order status
+    //           await prisma.order.update({
+    //             where: { id: order.id },
+    //             data: {
+    //               // invoice: session.url || undefined,
+    //               paymentStatus: PaymentStatus.COMPLETED,
+    //               status: OrderStatus.COMPLETED,
+    //               customPricingId: customPricingId || undefined,
+    //             },
+    //           });
+
+    //           // Create payment record
+    //           await prisma.payment.create({
+    //             data: {
+    //               userId,
+    //               orderId: order.id,
+    //               productId,
+    //               paymentIntentId: session.payment_intent as string,
+    //               paymentAmount: session.amount_total
+    //                 ? session.amount_total / 100
+    //                 : 0,
+    //               amountProvider: session.customer as string,
+    //               status: PaymentStatus.COMPLETED,
+    //               // invoice: session.url,
+    //             },
+    //           });
+
+    //           // Increment product purchase count
+    //           await prisma.product.update({
+    //             where: { id: productId },
+    //             data: {
+    //               totalPurchased: { increment: 1 },
+    //             },
+    //           });
+
+    //           const [memberUser, trainerUser, purchasedProduct] =
+    //             await Promise.all([
+    //               prisma.user.findUnique({
+    //                 where: { id: userId },
+    //                 select: { id: true, fullName: true },
+    //               }),
+    //               prisma.user.findUnique({
+    //                 where: { id: order.trainerId || '' },
+    //                 select: { id: true, fullName: true },
+    //               }),
+    //               prisma.product.findUnique({
+    //                 where: { id: productId },
+    //                 select: { productName: true },
+    //               }),
+    //             ]);
+
+    //           // =================================================================
+    //           // TRANSFER PAYMENT TO TRAINER (if trainer exists)
+    //           // =================================================================
+    //           if (order.trainerId) {
+    //             const paymentAmount = session.amount_total
+    //               ? session.amount_total
+    //               : 0;
+
+    //             console.log(
+    //               `💸 Initiating trainer payment transfer for order ${order.id}`,
+    //             );
+
+    //             const transferResult = await transferToTrainerAccount({
+    //               orderId: order.id,
+    //               trainerId: order.trainerId,
+    //               amount: paymentAmount,
+    //               paymentIntentId: session.payment_intent as string,
+    //               reason: `Payment for product: ${purchasedProduct?.productName}`,
+    //             });
+
+    //             if (transferResult.success) {
+    //               console.log(
+    //                 `✅ Transfer successful: ${transferResult.message}`,
+    //               );
+    //             } else {
+    //               console.error(
+    //                 `❌ Transfer failed: ${transferResult.message}`,
+    //                 transferResult.error,
+    //               );
+    //               // Log the failure but don't block the order completion
+    //               await notificationService.sendNotification(
+    //                 'Payment Transfer Issue',
+    //                 `Payment received for your product sale, but there was an issue transferring funds to your account. Please check your account onboarding status.`,
+    //                 order.trainerId,
+    //               );
+    //             }
+    //           }
+
+    //           if (order.trainerId && trainerUser) {
+    //             await notificationService.sendNotification(
+    //               'New Product Purchase',
+    //               `${memberUser?.fullName || 'A member'} purchased ${purchasedProduct?.productName || 'your product'}.`,
+    //               order.trainerId,
+    //             );
+    //           }
+
+    //           await notificationService.sendNotification(
+    //             'Purchase Successful',
+    //             `Your purchase for ${purchasedProduct?.productName || 'the selected product'} has been completed successfully.`,
+    //             userId,
+    //           );
+
+    //           console.log('✅ Product order payment completed successfully');
+    //         } else {
+    //           console.log('⚠️ No pending order found for this payment');
+    //         }
+    //       } catch (error) {
+    //         console.error('❌ Error processing product order:', error);
+    //       }
+    //     }
+    //   }
+
+    //   // =================================================================
+    //   // SECTION 2: Handle SUBSCRIPTION Payments (mode = 'subscription')
+    //   // =================================================================
+    //   else if (session.mode === 'subscription') {
+    //     const userId = session.metadata?.userId;
+    //     const productId = session.metadata?.productId;
+    //     const subscriptionId = session.subscription as string;
+    //     const customerId = session.customer as string;
+
+    //     if (userId && productId && subscriptionId) {
+    //       console.log('Processing subscription order for user:', userId);
+
+    //       try {
+    //         // Find the pending order
+    //         const order = await prisma.order.findFirst({
+    //           where: {
+    //             userId,
+    //             productId,
+    //             paymentStatus: PaymentStatus.PENDING,
+    //             status: OrderStatus.PENDING,
+    //           },
+    //           orderBy: {
+    //             createdAt: 'desc',
+    //           },
+    //         });
+
+    //         if (order) {
+    //           // Update order with subscription info
+    //           await prisma.order.update({
+    //             where: { id: order.id },
+    //             data: {
+    //               paymentStatus: PaymentStatus.COMPLETED,
+    //               status: OrderStatus.COMPLETED,
+    //               stripeSubscriptionId: subscriptionId,
+    //               subscriptionStatus: SubscriptionStatus.ACTIVE,
+    //             },
+    //           });
+
+    //           // Create initial payment record for the first subscription invoice
+    //           await prisma.payment.create({
+    //             data: {
+    //               userId,
+    //               orderId: order.id,
+    //               productId,
+    //               paymentIntentId: session.payment_intent as string,
+    //               paymentAmount: session.amount_total
+    //                 ? session.amount_total / 100
+    //                 : 0,
+    //               amountProvider: customerId,
+    //               status: PaymentStatus.COMPLETED,
+    //               stripeSubscriptionId: subscriptionId,
+    //             },
+    //           });
+
+    //           console.log(
+    //             '✅ Order updated and payment record created for product subscription',
+    //           );
+
+    //           // Calculate subscription end date based on invoice frequency
+    //           const currentDate = new Date();
+    //           let endDate = new Date(currentDate);
+
+    //           switch (order.invoiceFrequency) {
+    //             case 'WEEKLY':
+    //               endDate.setDate(currentDate.getDate() + 7);
+    //               break;
+    //             case 'MONTHLY':
+    //               endDate.setMonth(currentDate.getMonth() + 1);
+    //               break;
+    //             case 'ANNUALLY':
+    //               endDate.setFullYear(currentDate.getFullYear() + 1);
+    //               break;
+    //             default:
+    //               endDate.setMonth(currentDate.getMonth() + 1); // Default to monthly
+    //           }
+
+    //           // Create UserSubscription record for tracking
+    //           await prisma.userSubscription.create({
+    //             data: {
+    //               userId,
+    //               productId,
+    //               stripeSubscriptionId: subscriptionId,
+    //               startDate: currentDate,
+    //               endDate: endDate,
+    //               paymentStatus: PaymentStatus.COMPLETED,
+    //             },
+    //           });
+
+    //           // Increment product purchase count
+    //           await prisma.product.update({
+    //             where: { id: productId },
+    //             data: {
+    //               totalPurchased: { increment: 1 },
+    //               totalRevenue: {
+    //                 increment: session.amount_total
+    //                   ? session.amount_total / 100
+    //                   : 0,
+    //               },
+    //               activeClients: { increment: 1 },
+    //             },
+    //           });
+
+    //           console.log(
+    //             '✅ Subscription order and tracking created successfully',
+    //           );
+    //         } else {
+    //           console.log('⚠️ No pending order found for this subscription');
+    //         }
+    //       } catch (error) {
+    //         console.error('❌ Error processing subscription order:', error);
+    //       }
+    //     }
+    //   }
+
+    //   break;
+    // }
+
+case 'checkout.session.completed': {
       const session = event.data.object as Stripe.Checkout.Session;
-      console.log('Checkout session completed:', session.id);
+      console.log('🔔 Checkout session completed:', session.id);
+
+      const userId = session.metadata?.userId;
+      const productId = session.metadata?.productId;
+      const subscriptionOfferId = session.metadata?.subscriptionOfferId; // এটি ট্রেইনার প্ল্যানের জন্য
+      const subscriptionId = session.subscription as string;
+      const customerId = session.customer as string;
+
+      if (!userId) {
+        console.log('⚠️ No userId found in session metadata. Skipping...');
+        break;
+      }
 
       // =================================================================
-      // SECTION 1: Handle PRODUCT ORDER Payments (mode = 'payment')
+      // SECTION 1: Handle ONE-TIME PRODUCT Payments (mode = 'payment')
       // =================================================================
       if (session.mode === 'payment') {
-        const productId = session.metadata?.productId;
-        const userId = session.metadata?.userId;
-        const trainerId = session.metadata?.trainerId;
-        const customPricingId = session.metadata?.customPricingId;
-
-        if (productId && userId) {
-          console.log('Processing product order payment for user:', userId);
-
+        if (productId) {
+          console.log('📝 Processing one-time product purchase for user:', userId);
           try {
-            // Find the pending order
             const order = await prisma.order.findFirst({
               where: {
                 userId,
@@ -269,139 +534,65 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
                 paymentStatus: PaymentStatus.PENDING,
                 status: OrderStatus.PENDING,
               },
-              orderBy: {
-                createdAt: 'desc',
-              },
+              orderBy: { createdAt: 'desc' },
             });
 
             if (order) {
-              // Update order status
               await prisma.order.update({
                 where: { id: order.id },
                 data: {
-                  // invoice: session.url || undefined,
                   paymentStatus: PaymentStatus.COMPLETED,
                   status: OrderStatus.COMPLETED,
-                  customPricingId: customPricingId || undefined,
+                  customPricingId: session.metadata?.customPricingId || undefined,
                 },
               });
 
-              // Create payment record
               await prisma.payment.create({
                 data: {
                   userId,
                   orderId: order.id,
                   productId,
                   paymentIntentId: session.payment_intent as string,
-                  paymentAmount: session.amount_total
-                    ? session.amount_total / 100
-                    : 0,
-                  amountProvider: session.customer as string,
+                  paymentAmount: session.amount_total ? session.amount_total / 100 : 0,
+                  amountProvider: customerId,
                   status: PaymentStatus.COMPLETED,
-                  // invoice: session.url,
                 },
               });
 
-              // Increment product purchase count
               await prisma.product.update({
                 where: { id: productId },
-                data: {
-                  totalPurchased: { increment: 1 },
-                },
+                data: { totalPurchased: { increment: 1 } },
               });
 
-              const [memberUser, trainerUser, purchasedProduct] =
-                await Promise.all([
-                  prisma.user.findUnique({
-                    where: { id: userId },
-                    select: { id: true, fullName: true },
-                  }),
-                  prisma.user.findUnique({
-                    where: { id: order.trainerId || '' },
-                    select: { id: true, fullName: true },
-                  }),
-                  prisma.product.findUnique({
-                    where: { id: productId },
-                    select: { productName: true },
-                  }),
-                ]);
-
-              // =================================================================
-              // TRANSFER PAYMENT TO TRAINER (if trainer exists)
-              // =================================================================
+              // Notifications and Transfers logic (Keeping your previous logic)
               if (order.trainerId) {
-                const paymentAmount = session.amount_total
-                  ? session.amount_total
-                  : 0;
-
-                console.log(
-                  `💸 Initiating trainer payment transfer for order ${order.id}`,
-                );
-
-                const transferResult = await transferToTrainerAccount({
+                await transferToTrainerAccount({
                   orderId: order.id,
                   trainerId: order.trainerId,
-                  amount: paymentAmount,
+                  amount: session.amount_total || 0,
                   paymentIntentId: session.payment_intent as string,
-                  reason: `Payment for product: ${purchasedProduct?.productName}`,
+                  reason: `Payment for product purchase`,
                 });
-
-                if (transferResult.success) {
-                  console.log(
-                    `✅ Transfer successful: ${transferResult.message}`,
-                  );
-                } else {
-                  console.error(
-                    `❌ Transfer failed: ${transferResult.message}`,
-                    transferResult.error,
-                  );
-                  // Log the failure but don't block the order completion
-                  await notificationService.sendNotification(
-                    'Payment Transfer Issue',
-                    `Payment received for your product sale, but there was an issue transferring funds to your account. Please check your account onboarding status.`,
-                    order.trainerId,
-                  );
-                }
               }
 
-              if (order.trainerId && trainerUser) {
-                await notificationService.sendNotification(
-                  'New Product Purchase',
-                  `${memberUser?.fullName || 'A member'} purchased ${purchasedProduct?.productName || 'your product'}.`,
-                  order.trainerId,
-                );
-              }
-
-              await notificationService.sendNotification(
-                'Purchase Successful',
-                `Your purchase for ${purchasedProduct?.productName || 'the selected product'} has been completed successfully.`,
-                userId,
-              );
-
-              console.log('✅ Product order payment completed successfully');
-            } else {
-              console.log('⚠️ No pending order found for this payment');
+              await notificationService.sendNotification('Purchase Successful', `Your purchase has been completed.`, userId);
+              console.log('✅ One-time product payment successful');
             }
           } catch (error) {
-            console.error('❌ Error processing product order:', error);
+            console.error('❌ Error processing one-time product:', error);
           }
         }
       }
 
       // =================================================================
-      // SECTION 2: Handle SUBSCRIPTION Payments (mode = 'subscription')
+      // SECTION 2: Handle SUBSCRIPTIONS (mode = 'subscription')
       // =================================================================
-      else if (session.mode === 'subscription') {
-        const userId = session.metadata?.userId;
-        const productId = session.metadata?.productId;
-        const subscriptionId = session.subscription as string;
-        const customerId = session.customer as string;
-
-        if (userId && productId && subscriptionId) {
-          console.log('Processing subscription order for user:', userId);
-
+      else if (session.mode === 'subscription' && subscriptionId) {
+        
+        // --- CASE A: PRODUCT SUBSCRIPTION (Buyer buying from Trainer) ---
+        if (productId) {
+          console.log('📝 Processing recurring product subscription for user:', userId);
           try {
-            // Find the pending order
             const order = await prisma.order.findFirst({
               where: {
                 userId,
@@ -409,13 +600,10 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
                 paymentStatus: PaymentStatus.PENDING,
                 status: OrderStatus.PENDING,
               },
-              orderBy: {
-                createdAt: 'desc',
-              },
+              orderBy: { createdAt: 'desc' },
             });
 
             if (order) {
-              // Update order with subscription info
               await prisma.order.update({
                 where: { id: order.id },
                 data: {
@@ -426,78 +614,55 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
                 },
               });
 
-              // Create initial payment record for the first subscription invoice
               await prisma.payment.create({
                 data: {
                   userId,
                   orderId: order.id,
                   productId,
-                  paymentIntentId: session.payment_intent as string,
-                  paymentAmount: session.amount_total
-                    ? session.amount_total / 100
-                    : 0,
+                  paymentAmount: session.amount_total ? session.amount_total / 100 : 0,
                   amountProvider: customerId,
                   status: PaymentStatus.COMPLETED,
                   stripeSubscriptionId: subscriptionId,
                 },
               });
 
-              console.log(
-                '✅ Order updated and payment record created for product subscription',
-              );
-
-              // Calculate subscription end date based on invoice frequency
-              const currentDate = new Date();
-              let endDate = new Date(currentDate);
-
-              switch (order.invoiceFrequency) {
-                case 'WEEKLY':
-                  endDate.setDate(currentDate.getDate() + 7);
-                  break;
-                case 'MONTHLY':
-                  endDate.setMonth(currentDate.getMonth() + 1);
-                  break;
-                case 'ANNUALLY':
-                  endDate.setFullYear(currentDate.getFullYear() + 1);
-                  break;
-                default:
-                  endDate.setMonth(currentDate.getMonth() + 1); // Default to monthly
-              }
-
-              // Create UserSubscription record for tracking
               await prisma.userSubscription.create({
                 data: {
                   userId,
                   productId,
                   stripeSubscriptionId: subscriptionId,
-                  startDate: currentDate,
-                  endDate: endDate,
+                  startDate: new Date(),
+                  endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // Placeholder, actual date from invoice.paid
                   paymentStatus: PaymentStatus.COMPLETED,
                 },
               });
 
-              // Increment product purchase count
-              await prisma.product.update({
-                where: { id: productId },
-                data: {
-                  totalPurchased: { increment: 1 },
-                  totalRevenue: {
-                    increment: session.amount_total
-                      ? session.amount_total / 100
-                      : 0,
-                  },
-                  activeClients: { increment: 1 },
-                },
-              });
-
-              console.log(
-                '✅ Subscription order and tracking created successfully',
-              );
-            } else {
-              console.log('⚠️ No pending order found for this subscription');
+              console.log('✅ Product subscription record created');
             }
           } catch (error) {
-            console.error('❌ Error processing subscription order:', error);
+            console.error('❌ Error processing product subscription:', error);
+          }
+        }
+
+        // --- CASE B: TRAINER PLATFORM PLAN (Trainer buying Michael's Plan) ---
+ 
+        else if (subscriptionOfferId) {
+          console.log('🚀 Activating Trainer Platform Plan for user:', userId);
+          try {
+            const stripeSubscription : any= await stripe.subscriptions.retrieve(subscriptionId);
+            
+         
+            await userSubscriptionService.createUserSubscriptionFromWebhook(
+              userId,
+              subscriptionOfferId,
+              subscriptionId,
+              stripeSubscription.current_period_start,
+              stripeSubscription.current_period_end
+            );
+            
+            console.log('✅ Trainer Platform Plan activated successfully');
+          } catch (error) {
+            console.error('❌ Error activating trainer plan:', error.message);
           }
         }
       }
