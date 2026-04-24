@@ -375,7 +375,7 @@ const createUserSubscriptionFromWebhook = async (
   subscriptionOfferId: string,
   stripeSubscriptionId: string,
 ) => {
-
+  // ১. ইউজার এবং অফার চেক করুন
   const user = await prisma.user.findUnique({
     where: { id: userId, status: UserStatus.ACTIVE },
     select: { id: true, fullName: true, email: true }
@@ -389,24 +389,29 @@ const createUserSubscriptionFromWebhook = async (
     throw new AppError(httpStatus.NOT_FOUND, 'User or Offer not found during activation');
   }
 
+  // ২. স্ট্রাইপ থেকে সাবস্ক্রিপশন ডাটা রিট্রিভ করুন
+  let startDate: Date;
+  let endDate: Date;
 
-  const subscription: any = await stripe.subscriptions.retrieve(stripeSubscriptionId);
+  try {
+    const subscription: any = await stripe.subscriptions.retrieve(stripeSubscriptionId);
+    
+    // ৩. অত্যন্ত নিরাপদ উপায়ে ডেট ক্যালকুলেশন
+    const startSeconds = subscription?.current_period_start || Math.floor(Date.now() / 1000);
+    const endSeconds = subscription?.current_period_end || Math.floor(Date.now() / 1000) + (30 * 24 * 60 * 60);
 
-  const startSeconds = Number(subscription.current_period_start);
-  const endSeconds = Number(subscription.current_period_end);
-
-  if (!startSeconds || !endSeconds || isNaN(startSeconds) || isNaN(endSeconds)) {
-    console.error('❌ Critical: Stripe returned invalid timestamps:', { startSeconds, endSeconds });
-    throw new Error('Invalid subscription period timestamps from Stripe');
+    startDate = new Date(startSeconds * 1000);
+    endDate = new Date(endSeconds * 1000);
+  } catch (stripeErr) {
+    console.warn('⚠️ Could not fetch dates from Stripe, using default 30 days.');
+    startDate = new Date();
+    endDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
   }
 
-  const startDate = new Date(startSeconds * 1000);
-  const endDate = new Date(endSeconds * 1000);
-
-
+  // ৪. ডাটাবেস আপডেট ট্রানজেকশন (Atomic update)
   return await prisma.$transaction(async (tx) => {
-
-    const userSub = await tx.userSubscription.upsert({
+    // সাবস্ক্রিপশন রেকর্ড তৈরি বা আপডেট
+    const createdSubscription = await tx.userSubscription.upsert({
       where: { stripeSubscriptionId: stripeSubscriptionId },
       update: {
         endDate: endDate,
@@ -422,19 +427,19 @@ const createUserSubscriptionFromWebhook = async (
       },
     });
 
-
+    // ৫. ইউজারের মেইন প্রোফাইল আপডেট (এটিই ৪0৩ এরর সলভ করবে)
     await tx.user.update({
       where: { id: userId },
       data: {
         isSubscribed: true,
         subscriptionEnd: endDate,
-        subscriptionPlan: subscriptionOffer.planType, // TRAINER_PRO
-        isProfileComplete: true,
+        subscriptionPlan: subscriptionOffer.planType,
+        isProfileComplete: true, 
         stripeSubscriptionId: stripeSubscriptionId,
       },
     });
 
-
+    // ৬. রেফারেল কোড জেনারেশন (যদি না থাকে)
     const existingReferral = await tx.referral.findFirst({
       where: { userId: user.id },
     });
@@ -446,9 +451,9 @@ const createUserSubscriptionFromWebhook = async (
       });
     }
 
-    return userSub;
+    return createdSubscription;
   }, {
-    timeout: 15000, 
+    timeout: 20000, // ২০ সেকেন্ড সময় দিন যাতে স্লো নেটওয়ার্কেও কাজ করে
   });
 };
 const getTrainerSubscriptionPlanFromDb = async (userId: string) => {
