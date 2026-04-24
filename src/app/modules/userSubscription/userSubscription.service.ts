@@ -1201,41 +1201,234 @@ const deleteUserSubscriptionItemFromDb = async (
   return result;
 };
 
+// const createCheckoutSessionInStripe = async (
+//   userId: string,
+//   data: {
+//     subscriptionOfferId: string;
+//     referralCode?: string; // Optional referral code for discount
+//     // successUrl: string;
+//     // cancelUrl: string;
+//   },
+// ) => {
+//   // Verify user exists
+//   const user = await prisma.user.findUnique({
+//     where: { id: userId },
+//     include: {
+//       trainers: true,
+//     },
+//   });
+
+//   if (!user) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+//   }
+
+//   // Get subscription offer
+//   const subscriptionOffer = await prisma.subscriptionOffer.findUnique({
+//     where: { id: data.subscriptionOfferId },
+//   });
+
+//   if (!subscriptionOffer || !subscriptionOffer.stripePriceId) {
+//     throw new AppError(
+//       httpStatus.NOT_FOUND,
+//       'Subscription offer not found or missing Stripe price',
+//     );
+//   }
+
+//   // Create or get Stripe customer
+//   let stripeCustomerId = user.stripeCustomerId;
+//   if (!stripeCustomerId) {
+//     const customer = await stripe.customers.create({
+//       email: user.email,
+//       name: user.fullName,
+//       metadata: { userId: user.id },
+//     });
+//     stripeCustomerId = customer.id;
+
+//     await prisma.user.update({
+//       where: { id: userId },
+//       data: { stripeCustomerId: customer.id },
+//     });
+//   }
+
+//   // Process referral code discount if provided by user
+//   let referralDiscount = null;
+//   if (data.referralCode) {
+//     try {
+//       referralDiscount = await processReferralCodeDiscount(
+//         userId,
+//         data.referralCode,
+//       );
+//     } catch (error) {
+//       // If referral code processing fails, throw the error to the client
+//       throw error;
+//     }
+//   }
+
+//   // Auto-detect the currently active pricing rule (always check)
+//   let applicablePricingRule = null;
+  
+//   // Get the best applicable pricing rule for this user
+//   if (user.trainers && user.trainers.length > 0) {
+//     const applicableRules = await getApplicablePricingRulesForUser(
+//       userId,
+//       data.subscriptionOfferId,
+//       user.trainers[0].userId,
+//     );
+
+//     if (applicableRules.length > 0) {
+//       // Use the best/first active pricing rule
+//       applicablePricingRule = applicableRules[0];
+//     }
+//   }
+
+//   // Combine discounts: calculate total savings
+//   let totalDiscountAmount = 0;
+//   let stripeCouponId: string | undefined = undefined;
+
+//   const referralDiscountAmount = referralDiscount?.discountAmount || 0;
+//   const pricingRuleDiscountAmount = applicablePricingRule?.discountAmount || 0;
+//   totalDiscountAmount = referralDiscountAmount + pricingRuleDiscountAmount;
+
+//   // Apply combined discount if both exist
+//   if (referralDiscount && applicablePricingRule && totalDiscountAmount > 0) {
+//     // Create a single combined coupon with total discount
+//     try {
+//       const combinedCoupon = await stripe.coupons.create({
+//         amount_off: Math.round(totalDiscountAmount * 100), // Convert to cents
+//         currency: 'usd',
+//         name: `Combined: Referral + Vitakinetic offer`,
+//         duration: 'repeating',
+//         duration_in_months: 1, // Apply for first billing cycle only
+//       });
+//       stripeCouponId = combinedCoupon.id;
+//     } catch (error: any) {
+//       console.error('Combined coupon creation failed:', error.message);
+//       // If combined coupon creation fails, use referral only as fallback
+//       stripeCouponId = referralDiscount.stripeCouponId;
+//     }
+//   } else if (referralDiscount?.stripeCouponId) {
+//     // Only referral discount
+//     stripeCouponId = referralDiscount.stripeCouponId;
+//   } else if (applicablePricingRule?.stripeCouponId) {
+//     // Only pricing rule discount
+//     stripeCouponId = applicablePricingRule.stripeCouponId;
+//   }
+
+//   // Create checkout session
+//   const sessionConfig: Stripe.Checkout.SessionCreateParams = {
+//     customer: stripeCustomerId,
+//     payment_method_types: ['card'],
+//     line_items: [
+//       {
+//         price: subscriptionOffer.stripePriceId,
+//         quantity: 1,
+//       },
+//     ],
+//     mode: 'subscription',
+//    success_url: `${config.frontend_base_url}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
+//     cancel_url: `${config.frontend_base_url}/payment-cancel`,
+//     metadata: {
+//       userId: userId,
+//       subscriptionOfferId: data.subscriptionOfferId,
+//       pricingRuleId: applicablePricingRule?.id || '',
+//       referralId: referralDiscount?.referralId || '',
+//       referralCode: referralDiscount?.referralCode || '',
+//       totalDiscountApplied: totalDiscountAmount.toString(),
+//     },
+//     subscription_data: {
+//       metadata: {
+//         userId: userId,
+//         subscriptionOfferId: data.subscriptionOfferId,
+//         pricingRuleId: applicablePricingRule?.id || '',
+//         referralId: referralDiscount?.referralId || '',
+//         referralCode: referralDiscount?.referralCode || '',
+//         totalDiscountApplied: totalDiscountAmount.toString(),
+//       },
+//     },
+//   };
+
+//   // Apply discount coupon if available
+//   if (stripeCouponId) {
+//     sessionConfig.discounts = [
+//       {
+//         coupon: stripeCouponId,
+//       },
+//     ];
+//   }
+
+//   const session = await stripe.checkout.sessions.create(sessionConfig);
+
+//   return {
+//     sessionId: session.id,
+//     url: session.url,
+//     appliedDiscount:
+//       referralDiscount && applicablePricingRule
+//         ? {
+//             type: 'combined',
+//             referral: {
+//               code: referralDiscount.referralCode,
+//               discountAmount: referralDiscount.discountAmount,
+//             },
+//             pricingRule: {
+//               name: applicablePricingRule.name,
+//               discountAmount: applicablePricingRule.discountAmount,
+//             },
+//             totalDiscountAmount: totalDiscountAmount,
+//             originalPrice: subscriptionOffer.price,
+//             finalPrice: Math.max(0, subscriptionOffer.price - totalDiscountAmount),
+//           }
+//         : referralDiscount
+//         ? {
+//             type: 'referral',
+//             code: referralDiscount.referralCode,
+//             discountAmount: referralDiscount.discountAmount,
+//             originalPrice: subscriptionOffer.price,
+//             finalPrice: subscriptionOffer.price - referralDiscount.discountAmount,
+//           }
+//         : applicablePricingRule
+//         ? {
+//             type: 'Vitakinetic offer',
+//             name: applicablePricingRule.name,
+//             discountAmount: applicablePricingRule.discountAmount,
+//             originalPrice: subscriptionOffer.price,
+//             finalPrice: Math.max(
+//               0,
+//               subscriptionOffer.price - (applicablePricingRule.discountAmount || 0),
+//             ),
+//           }
+//         : null,
+//   };
+// };
+
+
+
 const createCheckoutSessionInStripe = async (
   userId: string,
   data: {
     subscriptionOfferId: string;
-    referralCode?: string; // Optional referral code for discount
-    // successUrl: string;
-    // cancelUrl: string;
+    referralCode?: string;
   },
 ) => {
-  // Verify user exists
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: {
-      trainers: true,
-    },
+    include: { trainers: true },
   });
 
   if (!user) {
     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
   }
 
-  // Get subscription offer
   const subscriptionOffer = await prisma.subscriptionOffer.findUnique({
     where: { id: data.subscriptionOfferId },
   });
 
   if (!subscriptionOffer || !subscriptionOffer.stripePriceId) {
-    throw new AppError(
-      httpStatus.NOT_FOUND,
-      'Subscription offer not found or missing Stripe price',
-    );
+    throw new AppError(httpStatus.NOT_FOUND, 'Subscription offer or price not found');
   }
 
-  // Create or get Stripe customer
+ 
   let stripeCustomerId = user.stripeCustomerId;
+  
   if (!stripeCustomerId) {
     const customer = await stripe.customers.create({
       email: user.email,
@@ -1250,110 +1443,66 @@ const createCheckoutSessionInStripe = async (
     });
   }
 
-  // Process referral code discount if provided by user
+
   let referralDiscount = null;
   if (data.referralCode) {
-    try {
-      referralDiscount = await processReferralCodeDiscount(
-        userId,
-        data.referralCode,
-      );
-    } catch (error) {
-      // If referral code processing fails, throw the error to the client
-      throw error;
-    }
+    referralDiscount = await processReferralCodeDiscount(userId, data.referralCode);
   }
 
-  // Auto-detect the currently active pricing rule (always check)
   let applicablePricingRule = null;
-  
-  // Get the best applicable pricing rule for this user
-  if (user.trainers && user.trainers.length > 0) {
-    const applicableRules = await getApplicablePricingRulesForUser(
-      userId,
-      data.subscriptionOfferId,
-      user.trainers[0].userId,
-    );
-
-    if (applicableRules.length > 0) {
-      // Use the best/first active pricing rule
-      applicablePricingRule = applicableRules[0];
-    }
+  if (user.trainers?.length) {
+    const rules = await getApplicablePricingRulesForUser(userId, data.subscriptionOfferId, user.trainers[0].userId);
+    if (rules.length > 0) applicablePricingRule = rules[0];
   }
 
-  // Combine discounts: calculate total savings
-  let totalDiscountAmount = 0;
+  let totalDiscountAmount = (referralDiscount?.discountAmount || 0) + (applicablePricingRule?.discountAmount || 0);
   let stripeCouponId: string | undefined = undefined;
 
-  const referralDiscountAmount = referralDiscount?.discountAmount || 0;
-  const pricingRuleDiscountAmount = applicablePricingRule?.discountAmount || 0;
-  totalDiscountAmount = referralDiscountAmount + pricingRuleDiscountAmount;
-
-  // Apply combined discount if both exist
-  if (referralDiscount && applicablePricingRule && totalDiscountAmount > 0) {
-    // Create a single combined coupon with total discount
+  if (totalDiscountAmount > 0) {
     try {
       const combinedCoupon = await stripe.coupons.create({
-        amount_off: Math.round(totalDiscountAmount * 100), // Convert to cents
+        amount_off: Math.round(totalDiscountAmount * 100),
         currency: 'usd',
-        name: `Combined: Referral + Vitakinetic offer`,
-        duration: 'repeating',
-        duration_in_months: 1, // Apply for first billing cycle only
+        name: `Discount Applied`,
+        duration: 'once',
       });
       stripeCouponId = combinedCoupon.id;
     } catch (error: any) {
-      console.error('Combined coupon creation failed:', error.message);
-      // If combined coupon creation fails, use referral only as fallback
-      stripeCouponId = referralDiscount.stripeCouponId;
+      console.error('Coupon Error:', error.message);
+      stripeCouponId = referralDiscount?.stripeCouponId || applicablePricingRule?.stripeCouponId;
     }
-  } else if (referralDiscount?.stripeCouponId) {
-    // Only referral discount
-    stripeCouponId = referralDiscount.stripeCouponId;
-  } else if (applicablePricingRule?.stripeCouponId) {
-    // Only pricing rule discount
-    stripeCouponId = applicablePricingRule.stripeCouponId;
   }
 
-  // Create checkout session
+ 
   const sessionConfig: Stripe.Checkout.SessionCreateParams = {
     customer: stripeCustomerId,
     payment_method_types: ['card'],
-    line_items: [
-      {
-        price: subscriptionOffer.stripePriceId,
-        quantity: 1,
-      },
-    ],
+    line_items: [{ price: subscriptionOffer.stripePriceId, quantity: 1 }],
     mode: 'subscription',
-   success_url: `${config.frontend_base_url}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
+    success_url: `${config.frontend_base_url}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${config.frontend_base_url}/payment-cancel`,
+    
+   
     metadata: {
       userId: userId,
       subscriptionOfferId: data.subscriptionOfferId,
       pricingRuleId: applicablePricingRule?.id || '',
       referralId: referralDiscount?.referralId || '',
-      referralCode: referralDiscount?.referralCode || '',
-      totalDiscountApplied: totalDiscountAmount.toString(),
     },
+    
+
     subscription_data: {
       metadata: {
         userId: userId,
         subscriptionOfferId: data.subscriptionOfferId,
         pricingRuleId: applicablePricingRule?.id || '',
         referralId: referralDiscount?.referralId || '',
-        referralCode: referralDiscount?.referralCode || '',
-        totalDiscountApplied: totalDiscountAmount.toString(),
       },
     },
   };
 
-  // Apply discount coupon if available
   if (stripeCouponId) {
-    sessionConfig.discounts = [
-      {
-        coupon: stripeCouponId,
-      },
-    ];
+    sessionConfig.discounts = [{ coupon: stripeCouponId }];
   }
 
   const session = await stripe.checkout.sessions.create(sessionConfig);
@@ -1361,44 +1510,18 @@ const createCheckoutSessionInStripe = async (
   return {
     sessionId: session.id,
     url: session.url,
-    appliedDiscount:
-      referralDiscount && applicablePricingRule
-        ? {
-            type: 'combined',
-            referral: {
-              code: referralDiscount.referralCode,
-              discountAmount: referralDiscount.discountAmount,
-            },
-            pricingRule: {
-              name: applicablePricingRule.name,
-              discountAmount: applicablePricingRule.discountAmount,
-            },
-            totalDiscountAmount: totalDiscountAmount,
-            originalPrice: subscriptionOffer.price,
-            finalPrice: Math.max(0, subscriptionOffer.price - totalDiscountAmount),
-          }
-        : referralDiscount
-        ? {
-            type: 'referral',
-            code: referralDiscount.referralCode,
-            discountAmount: referralDiscount.discountAmount,
-            originalPrice: subscriptionOffer.price,
-            finalPrice: subscriptionOffer.price - referralDiscount.discountAmount,
-          }
-        : applicablePricingRule
-        ? {
-            type: 'Vitakinetic offer',
-            name: applicablePricingRule.name,
-            discountAmount: applicablePricingRule.discountAmount,
-            originalPrice: subscriptionOffer.price,
-            finalPrice: Math.max(
-              0,
-              subscriptionOffer.price - (applicablePricingRule.discountAmount || 0),
-            ),
-          }
-        : null,
+  
+    appliedDiscount: totalDiscountAmount > 0 ? { total: totalDiscountAmount } : null
   };
 };
+
+
+
+
+
+
+
+
 
 // Helper function to get the currently active pricing rule
 const getActiveSubscriptionPricingRule = async (
