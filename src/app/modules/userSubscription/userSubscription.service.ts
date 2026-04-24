@@ -374,8 +374,6 @@ const createUserSubscriptionFromWebhook = async (
   userId: string,
   subscriptionOfferId: string,
   stripeSubscriptionId: string,
-  current_period_start: number, 
-  current_period_end: number,   
 ) => {
 
   const user = await prisma.user.findUnique({
@@ -388,49 +386,41 @@ const createUserSubscriptionFromWebhook = async (
   });
 
   if (!user || !subscriptionOffer) {
-    throw new AppError(httpStatus.NOT_FOUND, 'User or Subscription Offer not found');
+    throw new AppError(httpStatus.NOT_FOUND, 'User or Offer not found during activation');
   }
 
 
-  const startDate = new Date(current_period_start * 1000);
-  const endDate = new Date(current_period_end * 1000);
+  const subscription: any = await stripe.subscriptions.retrieve(stripeSubscriptionId);
 
-  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-    console.error('❌ Critical: Invalid timestamps received from Stripe');
-    throw new Error('Invalid subscription period timestamps');
+  const startSeconds = Number(subscription.current_period_start);
+  const endSeconds = Number(subscription.current_period_end);
+
+  if (!startSeconds || !endSeconds || isNaN(startSeconds) || isNaN(endSeconds)) {
+    console.error('❌ Critical: Stripe returned invalid timestamps:', { startSeconds, endSeconds });
+    throw new Error('Invalid subscription period timestamps from Stripe');
   }
 
-  // (Atomic update)data transaction
+  const startDate = new Date(startSeconds * 1000);
+  const endDate = new Date(endSeconds * 1000);
+
+
   return await prisma.$transaction(async (tx) => {
 
-    const existingSub = await tx.userSubscription.findUnique({
-      where: { stripeSubscriptionId },
+    const userSub = await tx.userSubscription.upsert({
+      where: { stripeSubscriptionId: stripeSubscriptionId },
+      update: {
+        endDate: endDate,
+        paymentStatus: 'COMPLETED',
+      },
+      create: {
+        userId: user.id,
+        subscriptionOfferId: subscriptionOffer.id,
+        startDate: startDate,
+        endDate: endDate,
+        stripeSubscriptionId: stripeSubscriptionId,
+        paymentStatus: 'COMPLETED',
+      },
     });
-
-    let createdSubscription;
-
-    if (existingSub) {
-  
-      createdSubscription = await tx.userSubscription.update({
-        where: { stripeSubscriptionId },
-        data: {
-          endDate: endDate,
-          paymentStatus: 'COMPLETED',
-        },
-      });
-    } else {
-  
-      createdSubscription = await tx.userSubscription.create({
-        data: {
-          userId: user.id,
-          subscriptionOfferId: subscriptionOffer.id,
-          startDate: startDate,
-          endDate: endDate,
-          stripeSubscriptionId: stripeSubscriptionId,
-          paymentStatus: 'COMPLETED',
-        },
-      });
-    }
 
 
     await tx.user.update({
@@ -444,7 +434,7 @@ const createUserSubscriptionFromWebhook = async (
       },
     });
 
-   
+
     const existingReferral = await tx.referral.findFirst({
       where: { userId: user.id },
     });
@@ -452,14 +442,11 @@ const createUserSubscriptionFromWebhook = async (
     if (!existingReferral) {
       const referralCode = generateReferralCode(user.id, user.fullName);
       await tx.referral.create({
-        data: {
-          userId: user.id,
-          referralCode: referralCode,
-        },
+        data: { userId: user.id, referralCode: referralCode },
       });
     }
 
-    return createdSubscription;
+    return userSub;
   }, {
     timeout: 15000, 
   });

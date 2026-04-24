@@ -646,25 +646,26 @@ case 'checkout.session.completed': {
 
         // --- CASE B: TRAINER PLATFORM PLAN (Trainer buying Michael's Plan) ---
  
-        else if (subscriptionOfferId) {
-          console.log('🚀 Activating Trainer Platform Plan for user:', userId);
-          try {
-            const stripeSubscription : any= await stripe.subscriptions.retrieve(subscriptionId);
-            
-         
-            await userSubscriptionService.createUserSubscriptionFromWebhook(
-              userId,
-              subscriptionOfferId,
-              subscriptionId,
-              stripeSubscription.current_period_start,
-              stripeSubscription.current_period_end
-            );
-            
-            console.log('✅ Trainer Platform Plan activated successfully');
-          } catch (error) {
-            console.error('❌ Error activating trainer plan:', error.message);
-          }
-        }
+         else if (subscriptionOfferId) {
+      console.log('🚀 Triggering Trainer Plan Activation for:', userId);
+      try {
+
+        await userSubscriptionService.createUserSubscriptionFromWebhook(
+          userId,
+          subscriptionOfferId,
+          subscriptionId
+            // user.id,
+            // subscriptionOfferId,
+            // subscription.id,
+            // subscriptionWithPeriod.current_period_start,
+            // subscriptionWithPeriod.current_period_end,
+        );
+        console.log('✅ Trainer Platform Plan activated successfully');
+      } catch (error: any) {
+        console.error('❌ Error activating trainer plan:', error.message);
+      }
+    }
+  
       }
 
       break;
@@ -941,11 +942,14 @@ case 'checkout.session.completed': {
       try {
         const userSubscription =
           await userSubscriptionService.createUserSubscriptionFromWebhook(
+            // user.id,
+            // subscriptionOfferId,
+            // subscription.id,
+            // subscriptionWithPeriod.current_period_start,
+            // subscriptionWithPeriod.current_period_end,
             user.id,
-            subscriptionOfferId,
-            subscription.id,
-            subscriptionWithPeriod.current_period_start,
-            subscriptionWithPeriod.current_period_end,
+  subscriptionOfferId,
+  subscription.id
           );
 
         console.log(
