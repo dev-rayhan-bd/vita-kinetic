@@ -199,51 +199,79 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
 
   // Handle the event types
   switch (event.type) {
-    case 'account.updated':
-      const account = event.data.object;
-      console.log(account, 'check account from webhook');
+    // case 'account.updated':
+    //   const account = event.data.object;
+    //   console.log(account, 'check account from webhook');
 
-      if (
-        account.charges_enabled &&
-        account.details_submitted &&
-        account.payouts_enabled
-      ) {
-        console.log(
-          'Onboarding completed successfully for account:',
-          account.id,
-        );
-        const user = await prisma.user.update({
-          where: {
-            id: account.metadata?.userId,
-            email: account.email!,
-          },
-          data: {
-            onBoarding: true,
-          },
-        });
-        if (!user) {
-          return sendResponse(res, {
-            statusCode: httpStatus.NOT_FOUND,
-            success: false,
-            message: 'User not found',
-            data: null,
-          });
-        }
-        if (user) {
-          await prisma.user.update({
-            where: {
-              id: account.metadata?.userId,
-            },
-            data: {
-              stripeAccountUrl: null,
-            },
-          });
-        }
-      } else {
-        console.log('Onboarding incomplete for account:', account.id);
-      }
-      break;
+    //   if (
+    //     account.charges_enabled &&
+    //     account.details_submitted &&
+    //     account.payouts_enabled
+    //   ) {
+    //     console.log(
+    //       'Onboarding completed successfully for account:',
+    //       account.id,
+    //     );
+    //     const user = await prisma.user.update({
+    //       where: {
+    //         id: account.metadata?.userId,
+    //         email: account.email!,
+    //       },
+    //       data: {
+    //         onBoarding: true,
+    //       },
+    //     });
+    //     if (!user) {
+    //       return sendResponse(res, {
+    //         statusCode: httpStatus.NOT_FOUND,
+    //         success: false,
+    //         message: 'User not found',
+    //         data: null,
+    //       });
+    //     }
+    //     if (user) {
+    //       await prisma.user.update({
+    //         where: {
+    //           id: account.metadata?.userId,
+    //         },
+    //         data: {
+    //           stripeAccountUrl: null,
+    //         },
+    //       });
+    //     }
+    //   } else {
+    //     console.log('Onboarding incomplete for account:', account.id);
+    //   }
+    //   break;
+case 'account.updated':
+  const account = event.data.object as any;
+  console.log('Webhook Account ID:', account.id);
 
+  
+  if (
+    account.charges_enabled &&
+    account.details_submitted
+  
+  ) {
+    console.log('Onboarding conditions met for:', account.metadata?.userId);
+
+    try {
+   
+      const user = await prisma.user.update({
+        where: {
+          id: account.metadata?.userId,
+        },
+        data: {
+          onBoarding: true,
+          stripeAccountUrl: null, 
+        },
+      });
+      console.log('✅ User Onboarding Status Updated in DB:', user.id);
+    } catch (dbError) {
+      console.error('❌ Database update failed in Webhook:', dbError);
+    }
+  }
+  break;
     // case 'checkout.session.completed': {
     //   const session = event.data.object as Stripe.Checkout.Session;
     //   console.log('Checkout session completed:', session.id);
