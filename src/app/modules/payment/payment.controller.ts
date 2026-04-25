@@ -229,25 +229,41 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
 //     }
 //   }
 //   break;
-case 'account.updated':
+case 'account.updated': {
   const account = event.data.object as any;
-  
+  const userId = account.metadata?.userId;
 
-  if (account.details_submitted && account.charges_enabled) { 
+  console.log(`🔔 Webhook received for Account: ${account.id}, User: ${userId}`);
+
+  // অনবোর্ডিং সফল হওয়ার শর্ত: details_submitted এবং charges_enabled ট্রু হতে হবে
+  if (account.details_submitted && account.charges_enabled) {
+    if (!userId) {
+      console.error('❌ Error: No userId found in account metadata!');
+      break;
+    }
+
     try {
-      await prisma.user.update({
-        where: { id: account.metadata?.userId },
-        data: { 
+      // শুধু ID দিয়ে আপডেট করুন। ইমেইল ফিল্টারটি বাদ দিন।
+      const updatedUser = await prisma.user.update({
+        where: {
+          id: userId,
+        },
+        data: {
           onBoarding: true,
-          stripeAccountUrl: null 
+          stripeAccountUrl: null, // অনবোর্ডিং শেষ, তাই ইউআরএলটি ক্লিয়ার করে দিন
+          isProfileComplete: true, // অনবোর্ডিং শেষ হলে প্রোফাইল কমপ্লিট হিসেবে গণ্য হবে
         },
       });
-      console.log('✅ Webhook: Onboarding completed for', account.metadata?.userId);
-    } catch (err) {
-      console.error('❌ Webhook Update Error:', err);
+
+      console.log('✅ Database Updated Successfully for User:', updatedUser.id);
+    } catch (error: any) {
+      console.error('❌ Database Update Failed in Webhook:', error.message);
     }
+  } else {
+    console.log('⏳ Account update received but onboarding requirements not yet fully met.');
   }
   break;
+}
 
 
 
