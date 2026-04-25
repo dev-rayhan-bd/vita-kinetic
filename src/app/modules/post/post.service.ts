@@ -6,6 +6,7 @@ import { page } from 'pdfkit';
 import { deleteFileFromSpace } from '../../utils/deleteImage';
 import { ISearchAndFilterOptions } from '../../interface/pagination.type';
 import { notificationService } from '../notification/notification.service';
+import { calculatePagination } from '../../utils/pagination';
 
 const createPostIntoDb = async (userId: string, data: any) => {
   const result = await prisma.post.create({
@@ -365,23 +366,181 @@ const getAllPostListFromDb = async (options: ISearchAndFilterOptions) => {
   };
 };
 
+// const getMyPostsFromDb = async (
+//   userId: string,
+//   options: ISearchAndFilterOptions,
+// ) => {
+//   const {
+//     limit: rawLimit = 10,
+//     offset: rawOffset = 0,
+//     sortBy = 'createdAt',
+//     sortOrder = 'desc',
+//     searchTerm,
+//     startDate,
+//     endDate,
+//   } = options;
+//   const limit = Number(rawLimit);
+//   const offset = Number(rawOffset);
+
+//   // Fetch current user information
+//   const currentUser = await prisma.user.findUnique({
+//     where: { id: userId },
+//     select: {
+//       id: true,
+//       fullName: true,
+//       email: true,
+//       image: true,
+//     },
+//   });
+
+//   const whereClause: any = {
+//     isPublished: true,
+//     OR: [
+//       { userId: userId },
+//       {
+//         shares: {
+//           some: {
+//             userId: userId,
+//           },
+//         },
+//       },
+//     ],
+//     AND: [
+//       ...(searchTerm
+//         ? [
+//             {
+//               OR: [{ content: { contains: searchTerm, mode: 'insensitive' } }],
+//             },
+//           ]
+//         : []),
+//       ...(startDate || endDate
+//         ? [
+//             {
+//               createdAt: {
+//                 ...(startDate && { gte: new Date(startDate) }),
+//                 ...(endDate && { lte: new Date(endDate) }),
+//               },
+//             },
+//           ]
+//         : []),
+//     ],
+//   };
+
+//   const result = await prisma.post.findMany({
+//     where: whereClause,
+//     include: {
+//       user: {
+//         select: {
+//           id: true,
+//           fullName: true,
+//           email: true,
+//           image: true,
+//         },
+//       },
+//       shares: {
+//         select: {
+//           userId: true,
+//         },
+//       },
+//       _count: {
+//         select: {
+//           likes: true,
+//           comments: true,
+//           shares: true,
+//         },
+//       },
+//     },
+//     orderBy: {
+//       [sortBy]: sortOrder,
+//     },
+//     take: limit,
+//     skip: offset,
+//   });
+
+//   if (result.length === 0) {
+//     return { message: 'No posts found', data: [] };
+//   }
+
+//   // Get total count for pagination
+//   const total = await prisma.post.count({ where: whereClause });
+
+//   // Universal stats: Total Posts (owned only)
+//   const totalPosts = await prisma.post.count({
+//     where: { userId, isPublished: true },
+//   });
+
+//   // Universal stats: Total Engagement (likes + comments + shares across all user posts)
+//   const engagementData = await prisma.post.findMany({
+//     where: { userId, isPublished: true },
+//     select: {
+//       _count: {
+//         select: {
+//           likes: true,
+//           comments: true,
+//           shares: true,
+//         },
+//       },
+//     },
+//   });
+
+//   const totalEngagement = engagementData.reduce(
+//     (acc, post) =>
+//       acc + post._count.likes + post._count.comments + post._count.shares,
+//     0,
+//   );
+
+//   // Universal stats: Avg Reach (total impressions / total posts)
+//   const totalImpressions = await prisma.postImpression.count({
+//     where: { post: { userId } },
+//   });
+
+//   const avgReach =
+//     totalPosts > 0 ? Math.round(totalImpressions / totalPosts) : 0;
+
+//   return {
+//     stats: {
+//       totalPosts,
+//       totalEngagement,
+//       avgReach,
+//     },
+//     data: result.map(post => {
+//       const { shares, ...postWithoutShares } = post;
+//       const isShared = shares.some(share => share.userId === userId);
+
+//       return {
+//         ...postWithoutShares,
+//         isShared,
+//         ...(isShared && {
+//           sharedBy: {
+//             id: userId,
+//             fullName: currentUser!.fullName,
+//             email: currentUser!.email,
+//             image: currentUser!.image,
+//           },
+//         }),
+//       };
+//     }),
+//     pagination: {
+//       limit,
+//       page: Math.floor(offset / limit) + 1,
+//       total,
+//       totalPages: Math.ceil(total / limit),
+//       hasNextPage: offset + limit < total,
+//       hasPrevPage: offset > 0,
+//     },
+//   };
+// };
+
+
 const getMyPostsFromDb = async (
   userId: string,
   options: ISearchAndFilterOptions,
 ) => {
-  const {
-    limit: rawLimit = 10,
-    offset: rawOffset = 0,
-    sortBy = 'createdAt',
-    sortOrder = 'desc',
-    searchTerm,
-    startDate,
-    endDate,
-  } = options;
-  const limit = Number(rawLimit);
-  const offset = Number(rawOffset);
 
-  // Fetch current user information
+  const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+  const { searchTerm, startDate, endDate } = options;
+
+
   const currentUser = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -391,6 +550,7 @@ const getMyPostsFromDb = async (
       image: true,
     },
   });
+
 
   const whereClause: any = {
     isPublished: true,
@@ -425,6 +585,7 @@ const getMyPostsFromDb = async (
     ],
   };
 
+
   const result = await prisma.post.findMany({
     where: whereClause,
     include: {
@@ -452,23 +613,26 @@ const getMyPostsFromDb = async (
     orderBy: {
       [sortBy]: sortOrder,
     },
-    take: limit,
-    skip: offset,
+    take: limit, 
+    skip: skip, 
   });
 
-  if (result.length === 0) {
-    return { message: 'No posts found', data: [] };
-  }
 
-  // Get total count for pagination
   const total = await prisma.post.count({ where: whereClause });
 
-  // Universal stats: Total Posts (owned only)
+  if (result.length === 0) {
+    return { 
+      stats: { totalPosts: 0, totalEngagement: 0, avgReach: 0 }, 
+      data: [], 
+      pagination: { total, page, limit, totalPages: 0, hasNextPage: false, hasPrevPage: false } 
+    };
+  }
+
+
   const totalPosts = await prisma.post.count({
     where: { userId, isPublished: true },
   });
 
-  // Universal stats: Total Engagement (likes + comments + shares across all user posts)
   const engagementData = await prisma.post.findMany({
     where: { userId, isPublished: true },
     select: {
@@ -488,13 +652,12 @@ const getMyPostsFromDb = async (
     0,
   );
 
-  // Universal stats: Avg Reach (total impressions / total posts)
   const totalImpressions = await prisma.postImpression.count({
     where: { post: { userId } },
   });
 
-  const avgReach =
-    totalPosts > 0 ? Math.round(totalImpressions / totalPosts) : 0;
+  const avgReach = totalPosts > 0 ? Math.round(totalImpressions / totalPosts) : 0;
+
 
   return {
     stats: {
@@ -521,11 +684,11 @@ const getMyPostsFromDb = async (
     }),
     pagination: {
       limit,
-      page: Math.floor(offset / limit) + 1,
+      page,
       total,
       totalPages: Math.ceil(total / limit),
-      hasNextPage: offset + limit < total,
-      hasPrevPage: offset > 0,
+      hasNextPage: skip + limit < total,
+      hasPrevPage: page > 1,
     },
   };
 };
