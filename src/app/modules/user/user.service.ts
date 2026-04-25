@@ -778,21 +778,34 @@ const updateTrainerProfileIntoDB = async (
     });
 
   
-    if (payload.trainerServiceType) {
-      await tx.trainerServiceType.deleteMany({ where: { trainerId: userId } });
-      await tx.trainerServiceType.createMany({
-        data: payload.trainerServiceType.map(id => ({ trainerId: userId, serviceTypeId: id }))
-      });
-    }
+ 
+if (payload.trainerServiceType) {
+  await tx.trainerServiceType.deleteMany({ where: { trainerId: userId } });
+  
 
+  if (payload.trainerServiceType.length > 0) { 
+    await tx.trainerServiceType.createMany({
+      data: payload.trainerServiceType.map(id => ({ trainerId: userId, serviceTypeId: id }))
+    });
+  }
+}
 
-    if (payload.trainerSpecialty) {
-      await tx.trainerSpecialty.deleteMany({ where: { trainerId: userId } });
-      await tx.trainerSpecialty.createMany({
-        data: payload.trainerSpecialty.map(id => ({ trainerId: userId, specialtyId: id }))
-      });
-    }
-
+    // if (payload.trainerSpecialty) {
+    //   await tx.trainerSpecialty.deleteMany({ where: { trainerId: userId } });
+    //   await tx.trainerSpecialty.createMany({
+    //     data: payload.trainerSpecialty.map(id => ({ trainerId: userId, specialtyId: id }))
+    //   });
+    // }
+if (payload.trainerSpecialty) {
+  await tx.trainerSpecialty.deleteMany({ where: { trainerId: userId } });
+  
+ 
+  if (payload.trainerSpecialty.length > 0) {
+    await tx.trainerSpecialty.createMany({
+      data: payload.trainerSpecialty.map(id => ({ trainerId: userId, specialtyId: id }))
+    });
+  }
+}
 
     if (payload.certifications && payload.certifications.length > 0) {
       for (const cert of payload.certifications) {
