@@ -29,7 +29,11 @@ router.post(
   // validateRequest(cancelPaymentPayloadSchema),
   paymentController.cancelPaymentRequest,
 );
-
+router.get(
+  '/verify-onboarding',
+  auth(UserRoleEnum.TRAINER), 
+  paymentController.verifyOnboardingStatus
+);
 router.put(
   '/:id',
   auth(),
@@ -45,9 +49,5 @@ router.get(
   auth(),
   paymentController.checkTrainerPaymentStatus,
 );
-router.get(
-  '/verify-onboarding',
-  auth(UserRoleEnum.TRAINER), 
-  paymentController.verifyOnboardingStatus
-);
+
 export const paymentRoutes = router;
