@@ -200,71 +200,85 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
   // Handle the event types
   switch (event.type) {
   
-// case 'account.updated':
-//   const account = event.data.object as any;
-//   console.log('Webhook Account ID:', account.id);
 
-  
-//   if (
-//     account.charges_enabled &&
-//     account.details_submitted
-  
-//   ) {
-//     console.log('Onboarding conditions met for:', account.metadata?.userId);
+// case 'account.updated': {
+//   const account = event.data.object as any;
+//   const userId = account.metadata?.userId;
+
+//   console.log(`🔔 Webhook received for Account: ${account.id}, User: ${userId}`);
+
+
+//   if (account.details_submitted && account.charges_enabled) {
+//     if (!userId) {
+//       console.error('❌ Error: No userId found in account metadata!');
+//       break;
+//     }
 
 //     try {
-   
-//       const user = await prisma.user.update({
+     
+//       const updatedUser = await prisma.user.update({
 //         where: {
-//           id: account.metadata?.userId,
+//           id: userId,
 //         },
 //         data: {
 //           onBoarding: true,
-//           stripeAccountUrl: null, 
+//           stripeAccountUrl: null,
+//           isProfileComplete: true,
 //         },
 //       });
-//       console.log('✅ User Onboarding Status Updated in DB:', user.id);
-//     } catch (dbError) {
-//       console.error('❌ Database update failed in Webhook:', dbError);
+
+//       console.log('✅ Database Updated Successfully for User:', updatedUser.id);
+//     } catch (error: any) {
+//       console.error('❌ Database Update Failed in Webhook:', error.message);
 //     }
+//   } else {
+//     console.log('⏳ Account update received but onboarding requirements not yet fully met.');
 //   }
 //   break;
+// }
+
+
 case 'account.updated': {
   const account = event.data.object as any;
-  const userId = account.metadata?.userId;
+  const stripeAccountId = account.id; 
+  const userIdFromMetadata = account.metadata?.userId;
 
-  console.log(`🔔 Webhook received for Account: ${account.id}, User: ${userId}`);
+  console.log(`🔔 Webhook received for Stripe Account: ${stripeAccountId}`);
 
-  // অনবোর্ডিং সফল হওয়ার শর্ত: details_submitted এবং charges_enabled ট্রু হতে হবে
   if (account.details_submitted && account.charges_enabled) {
-    if (!userId) {
-      console.error('❌ Error: No userId found in account metadata!');
-      break;
-    }
-
     try {
-      // শুধু ID দিয়ে আপডেট করুন। ইমেইল ফিল্টারটি বাদ দিন।
-      const updatedUser = await prisma.user.update({
-        where: {
-          id: userId,
-        },
-        data: {
-          onBoarding: true,
-          stripeAccountUrl: null, // অনবোর্ডিং শেষ, তাই ইউআরএলটি ক্লিয়ার করে দিন
-          isProfileComplete: true, // অনবোর্ডিং শেষ হলে প্রোফাইল কমপ্লিট হিসেবে গণ্য হবে
-        },
-      });
+      let targetUserId = userIdFromMetadata;
 
-      console.log('✅ Database Updated Successfully for User:', updatedUser.id);
+
+      if (!targetUserId) {
+        const foundUser = await prisma.user.findFirst({
+          where: { stripeAccountId: stripeAccountId },
+          select: { id: true }
+        });
+        targetUserId = foundUser?.id;
+      }
+
+      if (targetUserId) {
+        const updatedUser = await prisma.user.update({
+          where: { id: targetUserId },
+          data: {
+            onBoarding: true,
+            stripeAccountUrl: null,
+            isProfileComplete: true,
+          },
+        });
+        console.log('✅ Webhook Success: Database Auto-Updated for User:', updatedUser.id);
+      } else {
+        console.error('❌ Webhook Error: Could not find user in DB with Metadata or stripeAccountId:', stripeAccountId);
+      }
     } catch (error: any) {
-      console.error('❌ Database Update Failed in Webhook:', error.message);
+      console.error('❌ Webhook DB Update Failed:', error.message);
     }
   } else {
-    console.log('⏳ Account update received but onboarding requirements not yet fully met.');
+    console.log('⏳ Onboarding pending: requirements not yet met for account:', stripeAccountId);
   }
   break;
 }
-
 
 
 // case 'checkout.session.completed': {
