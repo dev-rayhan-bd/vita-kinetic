@@ -71,4 +71,10 @@ router.delete(
   userSubscriptionController.deleteUserSubscriptionForCustomer,
 );
 
+router.post(
+  '/create-portal-session',
+  auth(UserRoleEnum.TRAINER),
+  userSubscriptionController.createPortalSession
+);
+
 export const userSubscriptionRoutes = router;

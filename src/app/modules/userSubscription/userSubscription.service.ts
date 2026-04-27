@@ -1892,6 +1892,38 @@ const getPaymentMethodFromSession = async (sessionId: string) => {
   }
 };
 
+
+
+
+
+
+
+const createCustomerPortalSession = async (userId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { stripeCustomerId: true },
+  });
+
+  if (!user || !user.stripeCustomerId) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      'Stripe Customer ID not found. You need an active subscription to manage billing.'
+    );
+  }
+
+  
+  const session = await stripe.billingPortal.sessions.create({
+    customer: user.stripeCustomerId,
+    return_url: `${config.frontend_base_url}/settings`,
+  });
+
+  return { url: session.url };
+};
+
+
+
+
+
 export const userSubscriptionService = {
   createCheckoutSessionInStripe,
   getPaymentMethodFromSession,
@@ -1904,4 +1936,5 @@ export const userSubscriptionService = {
   deleteUserSubscriptionItemFromDb,
   deleteCustomerSubscriptionItemFromDb,
   createUserSubscriptionFromWebhook,
+  createCustomerPortalSession,
 };

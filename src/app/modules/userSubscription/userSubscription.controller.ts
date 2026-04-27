@@ -144,6 +144,24 @@ const getPaymentMethodFromSession = catchAsync(async (req, res) => {
   });
 });
 
+
+
+const createPortalSession = catchAsync(async (req, res) => {
+  const user = req.user as any;
+  const result = await userSubscriptionService.createCustomerPortalSession(user.id);
+  
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Billing portal session created successfully',
+    data: result,
+  });
+});
+
+
+
+
+
 export const userSubscriptionController = {
   createUserSubscription,
   createCheckoutSession,
@@ -154,5 +172,5 @@ export const userSubscriptionController = {
   updateUserSubscription,
   cancelAutomaticRenewal,
   deleteUserSubscription,
-  deleteUserSubscriptionForCustomer,
+  deleteUserSubscriptionForCustomer,createPortalSession,
 };
