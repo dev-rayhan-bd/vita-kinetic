@@ -240,40 +240,40 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
 
 // payment.controller.ts
 
-case 'account.updated':
-case 'capability.updated': { // দুটি ইভেন্টই চেক করছি
+case 'account.updated': {
   const account = event.data.object as any;
-  const stripeAccountId = account.id; // acct_...
+  const stripeAccountId = account.id; 
 
-  console.log(`🔔 Webhook received for Stripe Account: ${stripeAccountId} (Event: ${event.type})`);
+  console.log(`🔔 CONNECT WEBHOOK RECEIVED: ${stripeAccountId}`);
 
-  // অনবোর্ডিং সফল হওয়ার শর্ত: ডিটেইলস সাবমিট করলেই আমরা অনবোর্ডিং ট্রু করে দিব
+  // লজিক: অনবোর্ডিং মানেই হলো details_submitted ট্রু হওয়া
   if (account.details_submitted) {
     try {
-      // মেটাডাটায় আইডি না থাকলে stripeAccountId দিয়ে ডাটাবেস থেকে ইউজারকে খুঁজবো
-      // কারণ আপনার ডাটাবেসে stripeAccountId অলরেডি সেভ করা আছে
+      // আমরা প্রথমে চেক করি ডাটাবেসে এই stripeAccountId আছে কি না
       const user = await prisma.user.findFirst({
         where: {
-          stripeAccountId: stripeAccountId,
-        },
+          OR: [
+            { stripeAccountId: stripeAccountId },
+            { id: account.metadata?.userId } // মেটাডাটা ব্যাকআপ হিসেবে
+          ]
+        }
       });
 
       if (user) {
-        // ডাটাবেস আপডেট: ম্যানুয়ালি যা করতেন তা এখন অটোমেটিক হবে
         await prisma.user.update({
           where: { id: user.id },
           data: {
             onBoarding: true,
-            stripeAccountUrl: null, // ইউআরএল নাল করে দিচ্ছি
-            isProfileComplete: true,
-          },
+            stripeAccountUrl: null,
+            isProfileComplete: true
+          }
         });
-        console.log(`✅ Database Auto-Updated: User ${user.email} is now fully onboarded.`);
+        console.log(`✅ Webhook Success: User ${user.email} is now ONBOARDED.`);
       } else {
-        console.error(`❌ Webhook Error: No user found in DB for Stripe Account: ${stripeAccountId}`);
+        console.log(`❌ Webhook Error: No user found in DB for account ${stripeAccountId}`);
       }
     } catch (error: any) {
-      console.error(`❌ Webhook DB Update Failed: ${error.message}`);
+      console.error('❌ Webhook DB update error:', error.message);
     }
   }
   break;
