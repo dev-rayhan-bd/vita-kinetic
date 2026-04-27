@@ -238,44 +238,42 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
 // }
 
 
-case 'account.updated': {
+// payment.controller.ts
+
+case 'account.updated':
+case 'capability.updated': { // দুটি ইভেন্টই চেক করছি
   const account = event.data.object as any;
-  const stripeAccountId = account.id; 
-  const userIdFromMetadata = account.metadata?.userId;
+  const stripeAccountId = account.id; // acct_...
 
-  console.log(`🔔 Webhook: Account ${stripeAccountId} updated.`);
-  // লগে চেক করুন স্ট্রাইপ কী পাঠাচ্ছে
-  console.log(`Status -> Charges: ${account.charges_enabled}, Payouts: ${account.payouts_enabled}, Details: ${account.details_submitted}`);
+  console.log(`🔔 Webhook received for Stripe Account: ${stripeAccountId} (Event: ${event.type})`);
 
-  // অনবোর্ডিং প্রোপারলি শেষ করার জন্য এই ৩টি কন্ডিশন চেক করা সবচেয়ে সেফ
-  if (account.details_submitted && account.charges_enabled) {
+  // অনবোর্ডিং সফল হওয়ার শর্ত: ডিটেইলস সাবমিট করলেই আমরা অনবোর্ডিং ট্রু করে দিব
+  if (account.details_submitted) {
     try {
-      let targetUserId = userIdFromMetadata;
+      // মেটাডাটায় আইডি না থাকলে stripeAccountId দিয়ে ডাটাবেস থেকে ইউজারকে খুঁজবো
+      // কারণ আপনার ডাটাবেসে stripeAccountId অলরেডি সেভ করা আছে
+      const user = await prisma.user.findFirst({
+        where: {
+          stripeAccountId: stripeAccountId,
+        },
+      });
 
-      // মেটাডাটায় আইডি না থাকলে ডাটাবেস থেকে stripeAccountId দিয়ে ইউজার খুঁজে বের করা
-      if (!targetUserId) {
-        const foundUser = await prisma.user.findFirst({
-          where: { stripeAccountId: stripeAccountId },
-          select: { id: true }
-        });
-        targetUserId = foundUser?.id;
-      }
-
-      if (targetUserId) {
-        const updatedUser = await prisma.user.update({
-          where: { id: targetUserId },
+      if (user) {
+        // ডাটাবেস আপডেট: ম্যানুয়ালি যা করতেন তা এখন অটোমেটিক হবে
+        await prisma.user.update({
+          where: { id: user.id },
           data: {
             onBoarding: true,
-            stripeAccountUrl: null, // প্রসেস শেষ, লিংক আর দরকার নেই
-            isProfileComplete: true, // ট্রেইনার এখন প্রোফাইল কমপ্লিট
+            stripeAccountUrl: null, // ইউআরএল নাল করে দিচ্ছি
+            isProfileComplete: true,
           },
         });
-        console.log('✅ Webhook Success: Trainer fully onboarded in DB:', updatedUser.id);
+        console.log(`✅ Database Auto-Updated: User ${user.email} is now fully onboarded.`);
       } else {
-        console.error('❌ Webhook Error: No user found for Account ID:', stripeAccountId);
+        console.error(`❌ Webhook Error: No user found in DB for Stripe Account: ${stripeAccountId}`);
       }
     } catch (error: any) {
-      console.error('❌ Webhook Update Failed:', error.message);
+      console.error(`❌ Webhook DB Update Failed: ${error.message}`);
     }
   }
   break;

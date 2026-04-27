@@ -472,7 +472,7 @@ const createNewAccountIntoStripe = async (userId: string) => {
 
   let stripeAccountId = userData.stripeAccountId;
 
-  // ১. পুরাতন অ্যাকাউন্ট ডিলিট করা (যদি থাকে) - যাতে ফ্রেশ স্টার্ট হয়
+
   if (stripeAccountId) {
     try {
       await stripe.accounts.del(stripeAccountId);
@@ -481,15 +481,13 @@ const createNewAccountIntoStripe = async (userId: string) => {
     }
   }
 
-  // ২. নতুন অ্যাকাউন্ট তৈরি - এখানে আমরা Individual details আগে থেকেই পাঠাচ্ছি
-  // এতে স্ট্রাইপ ব্ল্যাঙ্ক স্ক্রিন দেখানোর পরিবর্তে সরাসরি ফর্মে চলে যাবে
   const nameParts = userData.fullName.split(' ');
   const firstName = nameParts[0] || 'Trainer';
   const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'User';
 
   const newAccount = await stripe.accounts.create({
     type: 'express',
-    country: 'US', // স্যান্ডবক্স টেস্টিং এর জন্য US সবচেয়ে স্থিতিশীল
+    country: 'US',
     email: userData.email,
     business_type: 'individual',
     individual: {
@@ -498,7 +496,7 @@ const createNewAccountIntoStripe = async (userId: string) => {
       email: userData.email,
     },
     business_profile: {
-      mcc: '7299', // 'Miscellaneous Personal Services' - এটি ট্রেইনারদের জন্য স্ট্যান্ডার্ড
+      mcc: '7299', 
       url: 'https://vitakinetic.com',
       name: userData.fullName,
     },
@@ -509,7 +507,7 @@ const createNewAccountIntoStripe = async (userId: string) => {
     settings: {
       payouts: {
         schedule: {
-          interval: 'manual', // স্যান্ডবক্সে ম্যানুয়াল শিডিউল বেশি নিরাপদ
+          interval: 'manual', 
         },
       },
     },
@@ -518,22 +516,22 @@ const createNewAccountIntoStripe = async (userId: string) => {
     },
   });
 
-  // ৩. অনবোর্ডিং লিঙ্ক তৈরি
+
   const accountLink = await stripe.accountLinks.create({
     account: newAccount.id,
     refresh_url: `${config.frontend_base_url}/reauthenticate`,
     return_url: `${config.frontend_base_url}/onboarding-success`,
     type: 'account_onboarding',
-    collect: 'currently_due', // শুধু যা প্রয়োজন তা চাইবে
+    collect: 'currently_due',
   });
 
-  // ৪. ডাটাবেস আপডেট
+
   await prisma.user.update({
     where: { id: userData.id },
     data: {
       stripeAccountId: newAccount.id,
       stripeAccountUrl: accountLink.url,
-      onBoarding: false, // নতুন একাউন্ট তাই অনবোর্ডিং আবার ফলস
+      onBoarding: false, 
     },
   });
 
