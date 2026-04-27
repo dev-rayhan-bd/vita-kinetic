@@ -6,7 +6,11 @@ import { paymentValidation } from './payment.validation';
 import { UserRoleEnum } from '@prisma/client';
 
 const router = express.Router();
-
+router.get(
+  '/verify-onboarding',
+  auth(UserRoleEnum.TRAINER), 
+  paymentController.verifyOnboardingStatus
+);
 router.post(
   '/',
   auth(),
@@ -29,11 +33,7 @@ router.post(
   // validateRequest(cancelPaymentPayloadSchema),
   paymentController.cancelPaymentRequest,
 );
-router.get(
-  '/verify-onboarding',
-  auth(UserRoleEnum.TRAINER), 
-  paymentController.verifyOnboardingStatus
-);
+
 router.put(
   '/:id',
   auth(),
