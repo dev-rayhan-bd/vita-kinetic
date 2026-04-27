@@ -449,7 +449,7 @@ const createNewAccountIntoStripe = async (userId: string) => {
     refresh_url: `${config.frontend_base_url}/reauthenticate`,
     return_url: `${config.frontend_base_url}/onboarding-success`,
     type: 'account_onboarding',
-     collect: 'currently_due',// Ensure Stripe prompts for all required information during onboarding
+     collect: 'eventually_due'//pe prompts for all required information during onboarding
   });
 
   // Update the user's Stripe account ID and URL in the database
