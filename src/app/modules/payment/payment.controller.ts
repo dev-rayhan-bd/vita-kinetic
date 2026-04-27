@@ -2408,7 +2408,17 @@ const checkTrainerPaymentStatus = catchAsync(async (req, res) => {
     data: paymentReadiness,
   });
 });
+const verifyOnboardingStatus = catchAsync(async (req, res) => {
+  const userId = req.user.id; 
+  const result = await paymentService.verifyOnboardingStatusFromStripe(userId);
 
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: result.message,
+    data: result,
+  });
+});
 export const paymentController = {
   createPayment,
   createAccount,
@@ -2422,5 +2432,5 @@ export const paymentController = {
   deletePayment,
   getOrderInvoices,
   handleWebHook,
-  checkTrainerPaymentStatus,
+  checkTrainerPaymentStatus,verifyOnboardingStatus
 };

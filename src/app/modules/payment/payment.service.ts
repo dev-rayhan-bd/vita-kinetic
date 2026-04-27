@@ -635,6 +635,45 @@ const getInvoicesByOrderIdFromDb = async (
   };
 };
 
+const verifyOnboardingStatusFromStripe = async (userId: string) => {
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, stripeAccountId: true, onBoarding: true }
+  });
+
+  if (!user) {
+    throw new AppError(httpStatus.NOT_FOUND, "User not found");
+  }
+
+  if (user.onBoarding) {
+    return { onBoarding: true, message: "Already onboarded" };
+  }
+
+  if (!user.stripeAccountId) {
+    throw new AppError(httpStatus.BAD_REQUEST, "Stripe account not linked to this user");
+  }
+
+  const account = await stripe.accounts.retrieve(user.stripeAccountId);
+
+  if (account.details_submitted && account.charges_enabled) {
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        onBoarding: true,
+        stripeAccountUrl: null, 
+        isProfileComplete: true,
+      },
+    });
+    return { onBoarding: true, message: "Onboarding verified and updated successfully" };
+  }
+
+
+  return { onBoarding: false, message: "Onboarding is still pending in Stripe" };
+};
+
+
+
 export const paymentService = {
   createPaymentIntoDb,
   // authorizePaymentWithStripeCheckout,
@@ -647,4 +686,5 @@ export const paymentService = {
   createNewAccountIntoStripe,
   cancelPaymentRequestToStripe,
   getInvoicesByOrderIdFromDb,
+  verifyOnboardingStatusFromStripe,
 };

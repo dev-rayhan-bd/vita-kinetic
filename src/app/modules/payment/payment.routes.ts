@@ -45,5 +45,9 @@ router.get(
   auth(),
   paymentController.checkTrainerPaymentStatus,
 );
-
+router.get(
+  '/verify-onboarding',
+  auth(UserRoleEnum.TRAINER), 
+  paymentController.verifyOnboardingStatus
+);
 export const paymentRoutes = router;
