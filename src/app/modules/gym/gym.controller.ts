@@ -7,6 +7,7 @@ import { gymService } from './gym.service';
 
 
 
+
 // const getNearbyGyms = catchAsync(async (req, res) => {
 //   const lat = Array.isArray(req.query.latitude)
 //     ? String(req.query.latitude[0])
@@ -54,6 +55,8 @@ const getNearbyGyms = catchAsync(async (req, res) => {
     gymName: req.query.gymName as string,
 
     avgRating: req.query.avgRating ? Number(req.query.avgRating) : undefined,
+     page: req.query.page ? Number(req.query.page) : 1,
+    limit: req.query.limit ? Number(req.query.limit) : 10,
   });
   
   sendResponse(res, {
@@ -80,6 +83,8 @@ const getNearbyGymsAuth = catchAsync(async (req, res) => {
     
  
     avgRating: req.query.avgRating ? Number(req.query.avgRating) : undefined,
+     page: req.query.page ? Number(req.query.page) : 1,
+    limit: req.query.limit ? Number(req.query.limit) : 10,
   });
 
   sendResponse(res, {

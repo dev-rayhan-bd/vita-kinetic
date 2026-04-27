@@ -108,27 +108,47 @@ const getFavoriteGymListFromDb = async (
   return formatPaginationResponse(result, total, page, limit);
 };
 
-const deleteFavoriteGymItemFromDb = async (userId: string, favoriteGymId: string) => {
-  const existingFavoriteGym = await prisma.favoriteGyms.findFirst({
+// const deleteFavoriteGymItemFromDb = async (userId: string, favoriteGymId: string) => {
+//   const existingFavoriteGym = await prisma.favoriteGyms.findFirst({
+//     where: {
+//       id: favoriteGymId,
+//       userId,
+//     },
+//   });
+
+//   if (!existingFavoriteGym) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'Favorite gym not found');
+//   }
+
+//   const deletedItem = await prisma.favoriteGyms.delete({
+//     where: {
+//       id: favoriteGymId,
+//     },
+//   });
+
+//   return deletedItem;
+// };
+const deleteFavoriteGymItemFromDb = async (userId: string, identifier: string) => {
+
+  const favorite = await prisma.favoriteGyms.findFirst({
     where: {
-      id: favoriteGymId,
       userId,
+      OR: [
+        { id: identifier },          
+        { googlePlaceId: identifier } 
+      ],
     },
   });
 
-  if (!existingFavoriteGym) {
-    throw new AppError(httpStatus.NOT_FOUND, 'Favorite gym not found');
+  if (!favorite) {
+    throw new AppError(httpStatus.NOT_FOUND, 'Favorite gym not found for this user');
   }
 
-  const deletedItem = await prisma.favoriteGyms.delete({
-    where: {
-      id: favoriteGymId,
-    },
+
+  return await prisma.favoriteGyms.delete({
+    where: { id: favorite.id },
   });
-
-  return deletedItem;
 };
-
 export const favoriteGymService = {
   createFavoriteGymIntoDb,
   getFavoriteGymListFromDb,
