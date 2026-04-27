@@ -434,6 +434,10 @@ const createNewAccountIntoStripe = async (userId: string) => {
       card_payments: { requested: true },
       transfers: { requested: true },
     },
+     business_type: 'individual', 
+  individual: {
+    email: userData.email,
+  },
     metadata: {
       userId: userData.id, // Add metadata for reference
     },
@@ -445,6 +449,7 @@ const createNewAccountIntoStripe = async (userId: string) => {
     refresh_url: `${config.frontend_base_url}/reauthenticate`,
     return_url: `${config.frontend_base_url}/onboarding-success`,
     type: 'account_onboarding',
+     collect: 'currently_due',// Ensure Stripe prompts for all required information during onboarding
   });
 
   // Update the user's Stripe account ID and URL in the database
@@ -458,6 +463,57 @@ const createNewAccountIntoStripe = async (userId: string) => {
 
   return accountLink;
 };
+// const createNewAccountIntoStripe = async (userId: string) => {
+//   // Fetch user data from the database
+//   const userData = await prisma.user.findUnique({
+//     where: { id: userId },
+//   });
+
+//   if (!userData) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+//   }
+
+//   let stripeAccountId = userData.stripeAccountId;
+
+//   // If the user already has a Stripe account, delete it
+//   if (stripeAccountId) {
+//     await stripe.accounts.del(stripeAccountId); // Delete the old account
+//   }
+
+//   // Create a new Stripe account
+//   const newAccount = await stripe.accounts.create({
+//     type: 'express',
+//     email: userData.email, // Use the user's email from the database
+//     country: 'US', // Set the country dynamically if needed
+//     capabilities: {
+//       card_payments: { requested: true },
+//       transfers: { requested: true },
+//     },
+
+//     metadata: {
+//       userId: userData.id, // Add metadata for reference
+//     },
+//   });
+
+//   // Generate the onboarding link for the new Stripe account
+//   const accountLink = await stripe.accountLinks.create({
+//     account: newAccount.id,
+//     refresh_url: `${config.frontend_base_url}/reauthenticate`,
+//     return_url: `${config.frontend_base_url}/onboarding-success`,
+//     type: 'account_onboarding',
+//   });
+
+//   // Update the user's Stripe account ID and URL in the database
+//   await prisma.user.update({
+//     where: { id: userData.id },
+//     data: {
+//       stripeAccountId: newAccount.id,
+//       stripeAccountUrl: accountLink.url,
+//     },
+//   });
+
+//   return accountLink;
+// };
 
 const getInvoicesByOrderIdFromDb = async (
   userId: string,
