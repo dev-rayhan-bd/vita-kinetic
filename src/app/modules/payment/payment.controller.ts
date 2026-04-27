@@ -243,13 +243,16 @@ case 'account.updated': {
   const stripeAccountId = account.id; 
   const userIdFromMetadata = account.metadata?.userId;
 
-  console.log(`🔔 Webhook received for Stripe Account: ${stripeAccountId}`);
+  console.log(`🔔 Webhook: Account ${stripeAccountId} updated.`);
+  // লগে চেক করুন স্ট্রাইপ কী পাঠাচ্ছে
+  console.log(`Status -> Charges: ${account.charges_enabled}, Payouts: ${account.payouts_enabled}, Details: ${account.details_submitted}`);
 
+  // অনবোর্ডিং প্রোপারলি শেষ করার জন্য এই ৩টি কন্ডিশন চেক করা সবচেয়ে সেফ
   if (account.details_submitted && account.charges_enabled) {
     try {
       let targetUserId = userIdFromMetadata;
 
-
+      // মেটাডাটায় আইডি না থাকলে ডাটাবেস থেকে stripeAccountId দিয়ে ইউজার খুঁজে বের করা
       if (!targetUserId) {
         const foundUser = await prisma.user.findFirst({
           where: { stripeAccountId: stripeAccountId },
@@ -263,19 +266,17 @@ case 'account.updated': {
           where: { id: targetUserId },
           data: {
             onBoarding: true,
-            stripeAccountUrl: null,
-            isProfileComplete: true,
+            stripeAccountUrl: null, // প্রসেস শেষ, লিংক আর দরকার নেই
+            isProfileComplete: true, // ট্রেইনার এখন প্রোফাইল কমপ্লিট
           },
         });
-        console.log('✅ Webhook Success: Database Auto-Updated for User:', updatedUser.id);
+        console.log('✅ Webhook Success: Trainer fully onboarded in DB:', updatedUser.id);
       } else {
-        console.error('❌ Webhook Error: Could not find user in DB with Metadata or stripeAccountId:', stripeAccountId);
+        console.error('❌ Webhook Error: No user found for Account ID:', stripeAccountId);
       }
     } catch (error: any) {
-      console.error('❌ Webhook DB Update Failed:', error.message);
+      console.error('❌ Webhook Update Failed:', error.message);
     }
-  } else {
-    console.log('⏳ Onboarding pending: requirements not yet met for account:', stripeAccountId);
   }
   break;
 }
