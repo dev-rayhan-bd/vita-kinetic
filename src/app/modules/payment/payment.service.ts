@@ -472,33 +472,45 @@ const createNewAccountIntoStripe = async (userId: string) => {
 
   let stripeAccountId = userData.stripeAccountId;
 
-  // পুরাতন অ্যাকাউন্ট থাকলে ডিলিট করে ফ্রেশ স্টার্ট করা ভালো
+  // ১. পুরাতন অ্যাকাউন্ট ডিলিট করা (যদি থাকে) - যাতে ফ্রেশ স্টার্ট হয়
   if (stripeAccountId) {
     try {
       await stripe.accounts.del(stripeAccountId);
     } catch (e) {
-      console.log("Account deletion skip");
+      console.log("Stripe account already deleted or not found");
     }
   }
 
-  // নতুন অ্যাকাউন্ট তৈরি - এখানে Missing ফিল্ডগুলো অ্যাড করা হয়েছে
+  // ২. নতুন অ্যাকাউন্ট তৈরি - এখানে আমরা Individual details আগে থেকেই পাঠাচ্ছি
+  // এতে স্ট্রাইপ ব্ল্যাঙ্ক স্ক্রিন দেখানোর পরিবর্তে সরাসরি ফর্মে চলে যাবে
+  const nameParts = userData.fullName.split(' ');
+  const firstName = nameParts[0] || 'Trainer';
+  const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'User';
+
   const newAccount = await stripe.accounts.create({
     type: 'express',
-    country: 'US', 
+    country: 'US', // স্যান্ডবক্স টেস্টিং এর জন্য US সবচেয়ে স্থিতিশীল
     email: userData.email,
     business_type: 'individual',
+    individual: {
+      first_name: firstName,
+      last_name: lastName,
+      email: userData.email,
+    },
     business_profile: {
-      url: 'https://vitakinetic.com', // ডামি ওয়েবসাইট (এটি না দিলে আটকে যায়)
-      mcc: '5812', // Merchant Category Code (General service)
-      name: 'VitaKinetic Trainer Services',
+      mcc: '7299', // 'Miscellaneous Personal Services' - এটি ট্রেইনারদের জন্য স্ট্যান্ডার্ড
+      url: 'https://vitakinetic.com',
+      name: userData.fullName,
     },
     capabilities: {
       card_payments: { requested: true },
       transfers: { requested: true },
     },
     settings: {
-      payments: {
-        statement_descriptor: 'VITAKINETIC', // এটি মাস্ট
+      payouts: {
+        schedule: {
+          interval: 'manual', // স্যান্ডবক্সে ম্যানুয়াল শিডিউল বেশি নিরাপদ
+        },
       },
     },
     metadata: {
@@ -506,20 +518,22 @@ const createNewAccountIntoStripe = async (userId: string) => {
     },
   });
 
-  // লিঙ্ক জেনারেট করার সময় 'currently_due' ব্যবহার করা হয়েছে
+  // ৩. অনবোর্ডিং লিঙ্ক তৈরি
   const accountLink = await stripe.accountLinks.create({
     account: newAccount.id,
     refresh_url: `${config.frontend_base_url}/reauthenticate`,
     return_url: `${config.frontend_base_url}/onboarding-success`,
     type: 'account_onboarding',
-    collect: 'currently_due', 
+    collect: 'currently_due', // শুধু যা প্রয়োজন তা চাইবে
   });
 
+  // ৪. ডাটাবেস আপডেট
   await prisma.user.update({
     where: { id: userData.id },
     data: {
       stripeAccountId: newAccount.id,
       stripeAccountUrl: accountLink.url,
+      onBoarding: false, // নতুন একাউন্ট তাই অনবোর্ডিং আবার ফলস
     },
   });
 
