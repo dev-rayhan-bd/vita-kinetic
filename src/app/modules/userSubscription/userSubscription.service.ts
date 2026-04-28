@@ -1856,7 +1856,7 @@ const createCustomerPortalSession = async (userId: string) => {
   
   const session = await stripe.billingPortal.sessions.create({
     customer: user.stripeCustomerId,
-    return_url: `${config.frontend_base_url}/settings`,
+    return_url: `${config.frontend_base_url}/trainer/settings`,
   });
 
   return { url: session.url };
