@@ -2,6 +2,7 @@ import httpStatus from 'http-status';
 import sendResponse from '../../utils/sendResponse';
 import catchAsync from '../../utils/catchAsync';
 import { gymService } from './gym.service';
+import { uploadFileToS3 } from '../../utils/multipleFile';
 
 
 
@@ -142,11 +143,27 @@ const affiliateExisting = catchAsync(async (req, res) => {
 });
 
 
-const addManual = catchAsync(async (req, res) => {
-  const result = await gymService.createManualGymAndAffiliate(req.user.id, req.body);
-  sendResponse(res, { statusCode: 201, success: true, data: result });
+const addManualGym = catchAsync(async (req, res) => {
+  const user = req.user as any;
+  const file = req.file; 
+  const body = req.body; 
+
+  
+  if (file) {
+    const uploadedFileUrl = await uploadFileToS3(file, 'gym-images');
+    body.imageUrl = uploadedFileUrl; 
+  }
+
+  const result = await gymService.addManualGymAndAffiliate(user.id, body);
+  
+  sendResponse(res, {
+    statusCode: httpStatus.CREATED,
+    success: true,
+    message: 'Manual gym added and affiliated successfully',
+    data: result,
+  });
 });
 export const gymController = {
   getNearbyGyms,
-  getNearbyGymsAuth,searchGyms,affiliateExisting,addManual
+  getNearbyGymsAuth,searchGyms,affiliateExisting,addManualGym
 };

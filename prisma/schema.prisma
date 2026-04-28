@@ -636,7 +636,7 @@ model UserSubscription {
   updatedAt            DateTime      @updatedAt
 
   // Relationships
-  user                       User                        @relation(fields: [userId], references: [id])
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   subscriptionOffer          SubscriptionOffer?          @relation(fields: [subscriptionOfferId], references: [id])
   product                    Product?                    @relation(fields: [productId], references: [id])
   subscriptionPricingUsages  SubscriptionPricingUsage[]

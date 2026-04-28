@@ -165,15 +165,24 @@ const affiliateTrainerWithGym = async (userId: string, googlePlaceId: string) =>
 };
 
 
-const createManualGymAndAffiliate = async (userId: string, data: any) => {
+const addManualGymAndAffiliate = async (userId: string, data: any) => {
+  const { gymName, gymAddress, latitude, longitude, imageUrl, website, phone } = data;
+
+  const manualPlaceId = `manual_${Date.now()}_${userId}`;
+
   return await prisma.$transaction(async (tx) => {
-    const manualId = `manual_${Date.now()}_${userId}`;
     const newGym = await tx.gym.create({
       data: {
-        ...data,
-        googlePlaceId: manualId,
+        gymName,
+        gymAddress,
+        latitude: Number(latitude),
+        longitude: Number(longitude),
+        googlePlaceId: manualPlaceId,
         source: "MANUAL",
         isApproved: true,
+        imageUrl: imageUrl || null,
+        website: website || null,
+        phone: phone || null,
       }
     });
 
@@ -194,5 +203,5 @@ const createManualGymAndAffiliate = async (userId: string, data: any) => {
 
 export const gymService = {
   getNearbyGymsFromDbAndApify,
-  getNearbyGymsForAuthFromDbAndApify,createManualGymAndAffiliate,affiliateTrainerWithGym,searchAndSyncGyms
+  getNearbyGymsForAuthFromDbAndApify,addManualGymAndAffiliate,affiliateTrainerWithGym,searchAndSyncGyms
 };

@@ -130,11 +130,15 @@ const getFavoriteGymListFromDb = async (
 // };
 const deleteFavoriteGymItemFromDb = async (userId: string, identifier: string) => {
 
+  const isValidObjectId = /^[0-9a-fA-F]{24}$/.test(identifier);
+
+
   const favorite = await prisma.favoriteGyms.findFirst({
     where: {
-      userId,
+      userId: userId,
       OR: [
-        { id: identifier },          
+    
+        ...(isValidObjectId ? [{ id: identifier }] : []),
         { googlePlaceId: identifier } 
       ],
     },
