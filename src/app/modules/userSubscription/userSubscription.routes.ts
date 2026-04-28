@@ -1,10 +1,11 @@
 import { UserRoleEnum } from '@prisma/client';
-import express from 'express';
+import express, { Request, Response } from 'express';
 import auth from '../../middlewares/auth';
 import validateRequest from '../../middlewares/validateRequest';
 import { userSubscriptionController } from './userSubscription.controller';
 import { userSubscriptionValidation } from './userSubscription.validation';
 import checkSubscriptionForTrainers from '../../middlewares/checkSubscriptionForSalonOwners';
+import prisma from '../../utils/prisma';
 
 const router = express.Router();
 
@@ -76,5 +77,41 @@ router.post(
   auth(UserRoleEnum.TRAINER),
   userSubscriptionController.createPortalSession
 );
+
+
+
+
+// router.get('/', async (req: Request, res: Response) => {
+//   try {
+   
+//     const allSubscriptions = await prisma.userSubscription.findMany({
+//       select: { id: true, userId: true }
+//     });
+
+//     let deletedCount = 0;
+//     for (const sub of allSubscriptions) {
+//       const userExists = await prisma.user.findUnique({
+//         where: { id: sub.userId }
+//       });
+
+//       if (!userExists) {
+//         await prisma.userSubscription.delete({
+//           where: { id: sub.id }
+//         });
+//         deletedCount++;
+//       }
+//     }
+   
+
+//     res.send({
+//       Message: 'VitaKinetic server is live.',
+//       CleanupStatus: `Deleted ${deletedCount} orphaned subscriptions successfully.`
+//     });
+//   } catch (error) {
+//     res.status(500).send({ error: "Cleanup failed", details: error });
+//   }
+// });
+
+
 
 export const userSubscriptionRoutes = router;
