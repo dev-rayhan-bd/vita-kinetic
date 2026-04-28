@@ -92,6 +92,8 @@ const updateTrainerProfileSchema = z.object({
           required_error: 'Gym address is required!',
         })
         .optional(),
+         imageUrl: z.string().optional(),
+ 
       googlePlaceId: z
         .string({
           required_error: 'Gym ID is required!',

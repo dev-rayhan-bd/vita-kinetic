@@ -4,14 +4,15 @@ const createSchema = z.object({
   body: z.object({
     gymName: z.string().min(1, 'Gym name is required'),
     gymAddress: z.string().min(1, 'Gym address is required'),
-    googlePlaceId: z.string().min(1, 'googlePlaceId is required'),
+    // googlePlaceId: z.string().optional(),
+    googlePlaceId: z.string({ required_error: 'googlePlaceId is required' }),
     latitude: z.number(),
     longitude: z.number(),
     imageUrl: z.string(),
     }),
 });
 
-const updateSchema = z.object({
+const updateSchema = z.object({ 
   body: z.object({
     gymName: z.string().optional(),
     gymAddress: z.string().optional(),

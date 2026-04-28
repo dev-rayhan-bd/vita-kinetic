@@ -130,7 +130,23 @@ const getNearbyGymsAuth = catchAsync(async (req, res) => {
 //   });
 // });
 
+const searchGyms = catchAsync(async (req, res) => {
+  const result = await gymService.searchAndSyncGyms(req.query);
+  sendResponse(res, { statusCode: 200, success: true, data: result });
+});
+
+
+const affiliateExisting = catchAsync(async (req, res) => {
+  const result = await gymService.affiliateTrainerWithGym(req.user.id, req.body.googlePlaceId);
+  sendResponse(res, { statusCode: 200, success: true, data: result });
+});
+
+
+const addManual = catchAsync(async (req, res) => {
+  const result = await gymService.createManualGymAndAffiliate(req.user.id, req.body);
+  sendResponse(res, { statusCode: 201, success: true, data: result });
+});
 export const gymController = {
   getNearbyGyms,
-  getNearbyGymsAuth,
+  getNearbyGymsAuth,searchGyms,affiliateExisting,addManual
 };

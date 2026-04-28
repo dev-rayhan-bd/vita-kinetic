@@ -1,6 +1,8 @@
 import { fetchNearbyGymsFromApify } from '../../utils/fetchNearbyGymsFromApify';
 import prisma from '../../utils/prisma';
 import { formatPaginationResponse } from '../../utils/pagination';
+import httpStatus from 'http-status';
+import AppError from '../../errors/AppError';
 
 const getNearbyGymsFromDbAndApify = async (params: any) => {
   const { lat, lng, radiusKm = 10, gymName, avgRating, page = 1, limit = 10 } = params;
@@ -105,7 +107,92 @@ const getNearbyGymsForAuthFromDbAndApify = async (userId: string, params: any) =
   return { ...result, data: enrichedData };
 };
 
+
+
+const searchAndSyncGyms = async (params: any) => {
+  const { latitude, longitude, radius = 10, gymName } = params;
+  const userLat = Number(latitude);
+  const userLng = Number(longitude);
+  const offset = (radius / 111);
+
+  const gymsInDb = await prisma.gym.findMany({
+    where: {
+      latitude: { gte: userLat - offset, lte: userLat + offset },
+      longitude: { gte: userLng - offset, lte: userLng + offset },
+      ...(gymName && { gymName: { contains: gymName, mode: 'insensitive' } }),
+    }
+  });
+
+
+  if (gymsInDb.length < 5) {
+    try {
+      const freshGyms = await fetchNearbyGymsFromApify(params);
+      for (const gym of freshGyms) {
+        await prisma.gym.upsert({
+          where: { googlePlaceId: gym.googlePlaceId },
+          update: { ...gym },
+          create: { ...gym }
+        });
+      }
+  
+      return await prisma.gym.findMany({
+        where: {
+          latitude: { gte: userLat - offset, lte: userLat + offset },
+          longitude: { gte: userLng - offset, lte: userLng + offset },
+        }
+      });
+    } catch (e) {
+      return gymsInDb; 
+    }
+  }
+  return gymsInDb;
+};
+
+
+const affiliateTrainerWithGym = async (userId: string, googlePlaceId: string) => {
+  const gym = await prisma.gym.findUnique({
+    where: { googlePlaceId }
+  });
+
+  if (!gym) throw new Error("Gym not found in database. Sync might have failed.");
+
+  const updatedTrainer = await prisma.trainer.update({
+    where: { userId },
+    data: { gymId: gym.id }
+  });
+
+  return { message: "Trainer affiliated successfully", gym };
+};
+
+
+const createManualGymAndAffiliate = async (userId: string, data: any) => {
+  return await prisma.$transaction(async (tx) => {
+    const manualId = `manual_${Date.now()}_${userId}`;
+    const newGym = await tx.gym.create({
+      data: {
+        ...data,
+        googlePlaceId: manualId,
+        source: "MANUAL",
+        isApproved: true,
+      }
+    });
+
+    await tx.trainer.update({
+      where: { userId },
+      data: { gymId: newGym.id }
+    });
+
+    return newGym;
+  });
+};
+
+
+
+
+
+
+
 export const gymService = {
   getNearbyGymsFromDbAndApify,
-  getNearbyGymsForAuthFromDbAndApify,
+  getNearbyGymsForAuthFromDbAndApify,createManualGymAndAffiliate,affiliateTrainerWithGym,searchAndSyncGyms
 };
