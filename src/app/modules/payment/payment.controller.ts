@@ -606,10 +606,12 @@ case 'checkout.session.completed': {
     else if (subscriptionOfferId) {
       console.log('🚀 Triggering Trainer Plan Activation for:', userId);
       try {
+        const referralId = session.metadata?.referralId || undefined;
         await userSubscriptionService.createUserSubscriptionFromWebhook(
           userId,
           subscriptionOfferId,
-          subscriptionId
+          subscriptionId,
+          referralId
         );
         console.log('✅ Trainer Platform Plan activated successfully');
       } catch (error: any) {
