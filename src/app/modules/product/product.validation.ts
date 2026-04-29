@@ -18,6 +18,14 @@ const createSchema = z.object({
     ]),
     status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
     isActive: z.union([z.string(), z.boolean()]).pipe(z.coerce.boolean()).optional(),
+     serviceTypeIds: z
+      .array(
+        z.string({
+          required_error: "Service Type ID must be a string",
+        })
+      )
+      .min(1, "Please select at least one Service Type for this product"), 
+  
   }),
 });
 
@@ -36,6 +44,12 @@ const updateSchema = z.object({
     ]).optional(),
     status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
     isActive: z.union([z.string(), z.boolean()]).pipe(z.coerce.boolean()).optional(),
+   serviceTypeIds: z
+  .array(z.string())
+  .min(1, "If providing Service Types, please select at least one")
+  .optional(),
+
+  
   }),
 });
 

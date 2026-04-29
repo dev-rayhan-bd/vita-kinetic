@@ -34,6 +34,7 @@ const createProductIntoDb = async (userId: string, data: any) => {
     data: {
       ...data,
       userId,
+      serviceTypeIds: data.serviceTypeIds || [], 
     },
   });
 
@@ -339,9 +340,19 @@ const getProductListFromDb = async (options?: ISearchAndFilterOptions) => {
   if (options?.invoiceFrequency) whereClause.invoiceFrequency = options.invoiceFrequency;
   if (options?.durationWeeks !== undefined) whereClause.durationWeeks = parseInt(String(options.durationWeeks));
   if (options?.status) whereClause.status = options.status;
+  // if (options?.serviceName) {
+  //   whereClause.user = { trainers: { some: { trainerServiceTypes: { some: { serviceType: { serviceName: options.serviceName } } } } } };
+  // }
   if (options?.serviceName) {
-    whereClause.user = { trainers: { some: { trainerServiceTypes: { some: { serviceType: { serviceName: options.serviceName } } } } } };
-  }
+  whereClause.serviceTypes = {
+    some: {
+      serviceName: {
+        contains: options.serviceName,
+        mode: 'insensitive'
+      }
+    }
+  };
+}
   if (options?.trainerId) whereClause.userId = options.trainerId;
   if (options?.trainerName) {
     whereClause.user = { ...whereClause.user, fullName: { contains: options.trainerName, mode: 'insensitive' } };
