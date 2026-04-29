@@ -190,7 +190,7 @@ programEndDate.setDate(programEndDate.getDate() + (product.durationWeeks * 7));
         ],
  subscription_data: {
 
-    cancel_at: Math.floor(programEndDate.getTime() / 1000),
+    // cancel_at: Math.floor(programEndDate.getTime() / 1000),
     metadata: {
       userId,
       productId,
