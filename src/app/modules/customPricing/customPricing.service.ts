@@ -41,23 +41,44 @@ const createCustomPricingIntoDb = async (userId: string, data: any) => {
   }
 
   // Check for overlapping custom pricing in the same time period
-  const overlappingPricing = await prisma.customPricing.findFirst({
-    where: {
-      productId,
-      AND: [
-        { startDate: { lt: new Date(endDate) } },
-        { endDate: { gt: new Date(startDate) } },
-      ],
-    },
-  });
+  // const overlappingPricing = await prisma.customPricing.findFirst({
+  //   where: {
+  //     productId,
+  //     AND: [
+  //       { startDate: { lt: new Date(endDate) } },
+  //       { endDate: { gt: new Date(startDate) } },
+  //     ],
+  //   },
+  // });
+const overlappingPricing = await prisma.customPricing.findFirst({
+  where: {
+    productId,
+    OR: [
+      {
+        
+        startDate: { lte: new Date(endDate) },
+        endDate: { gte: new Date(startDate) },
+      },
+    ],
+  },
+});
+  // if (overlappingPricing) {
+  //   throw new AppError(
+  //     httpStatus.BAD_REQUEST,
+  //     'A custom pricing already exists for this product in the specified time period',
+  //   );
+  // }
+if (overlappingPricing) {
 
-  if (overlappingPricing) {
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      'A custom pricing already exists for this product in the specified time period',
-    );
+  const existingEnd = new Date(overlappingPricing.endDate).getTime();
+  const newStart = new Date(startDate).getTime();
+  if (newStart !== existingEnd) {
+     throw new AppError(
+       httpStatus.BAD_REQUEST,
+       'A custom pricing already exists for this product in the specified time period',
+     );
   }
-
+}
   // Create custom pricing
   const customPricing = await prisma.customPricing.create({
     data: {

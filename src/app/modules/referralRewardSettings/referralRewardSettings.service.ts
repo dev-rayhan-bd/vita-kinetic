@@ -58,42 +58,82 @@ const getReferralRewardSettingsByIdFromDb = async (
   return result;
 };
 
+// const updateReferralRewardSettingsIntoDb = async (
+//   userId: string,
+//   referralRewardSettingsId: string,
+//   data: any,
+// ) => {
+//   const existingReferralRewardSettings =
+//     await prisma.referralRewardSettings.findUnique({
+//       where: {
+//         id: referralRewardSettingsId,
+//       },
+//     });
+//   if (!existingReferralRewardSettings) {
+//     throw new AppError(
+//       httpStatus.NOT_FOUND,
+//       'ReferralRewardSettings not found',
+//     );
+//   }
+
+//   const result = await prisma.referralRewardSettings.update({
+//     where: {
+//       id: referralRewardSettingsId,
+//       userId: userId,
+//     },
+//     data: {
+//       ...data,
+//     },
+//   });
+//   if (!result) {
+//     throw new AppError(
+//       httpStatus.BAD_REQUEST,
+//       'referralRewardSettingsId, not updated',
+//     );
+//   }
+//   return result;
+// };
 const updateReferralRewardSettingsIntoDb = async (
   userId: string,
   referralRewardSettingsId: string,
   data: any,
 ) => {
+ 
   const existingReferralRewardSettings =
     await prisma.referralRewardSettings.findUnique({
       where: {
         id: referralRewardSettingsId,
       },
     });
+
   if (!existingReferralRewardSettings) {
     throw new AppError(
       httpStatus.NOT_FOUND,
-      'ReferralRewardSettings not found',
+      'Referral Reward Settings not found',
     );
   }
 
+ 
   const result = await prisma.referralRewardSettings.update({
     where: {
       id: referralRewardSettingsId,
-      userId: userId,
+      
     },
     data: {
-      ...data,
+      
+      rewardAmount: data.rewardAmount ? Number(data.rewardAmount) : existingReferralRewardSettings.rewardAmount,
     },
   });
+
   if (!result) {
     throw new AppError(
       httpStatus.BAD_REQUEST,
-      'referralRewardSettingsId, not updated',
+      'Failed to update Referral Reward Settings',
     );
   }
+  
   return result;
 };
-
 const deleteReferralRewardSettingsItemFromDb = async (
   userId: string,
   referralRewardSettingsId: string,
