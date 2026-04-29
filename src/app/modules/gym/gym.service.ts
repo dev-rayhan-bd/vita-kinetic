@@ -110,10 +110,9 @@ import AppError from '../../errors/AppError';
 const getNearbyGymsFromDbAndApify = async (params: any) => {
   const { radius = 10, gymName, avgRating, page = 1, limit = 10 } = params;
 
-  // logic for lat and lng rounding to 2 decimal places (Michael's Requirement)
+  // ১. লোকেশন রাউন্ডিং (২ দশমিক ঘর পর্যন্ত)
   const lat = parseFloat(Number(params.lat).toFixed(2));
   const lng = parseFloat(Number(params.lng).toFixed(2));
-  
   const offset = (radius / 111); 
 
   const whereCondition: any = {
@@ -124,40 +123,43 @@ const getNearbyGymsFromDbAndApify = async (params: any) => {
     ...(avgRating && { rating: { gte: Number(avgRating) } }),
   };
 
-  
-  const gymsInDb = await prisma.gym.findMany({
+  // ২. ফ্রেশনেস চেক করার জন্য শুধুমাত্র ১টি লেটেস্ট রেকর্ড দেখুন (এটি খুব ফাস্ট)
+  const latestGym = await prisma.gym.findFirst({
     where: whereCondition,
-    include: {
-      trainers: {
-        include: { user: { select: { fullName: true, image: true } } }
-      }
-    },
-    orderBy: { updatedAt: 'desc' }
+    orderBy: { updatedAt: 'desc' },
+    select: { updatedAt: true }
   });
 
-  // 30 days freshness check
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
   
+  // চেক: ডাটা কি ৩০ দিনের মধ্যে আপডেট হয়েছে?
+  const isDataFresh = latestGym && latestGym.updatedAt >= thirtyDaysAgo;
 
-  const isDataFresh = gymsInDb.length > 0 && gymsInDb[0].updatedAt >= thirtyDaysAgo;
+  // ৩. প্যাগিনেশন প্যারামিটার
+  const skip = (Number(page) - 1) * Number(limit);
+  const take = Number(limit);
 
+  // ৪. যদি ডাটা ফ্রেশ থাকে, তবে সরাসরি ডাটাবেস থেকে শুধু ১০টি ডাটা আনুন
+  if (isDataFresh) {
+    console.log('--- Serving from local DB (Cache Hit) ---');
+    const [gyms, total] = await Promise.all([
+      prisma.gym.findMany({
+        where: whereCondition,
+        include: { trainers: { include: { user: { select: { fullName: true, image: true } } } } },
+        skip,
+        take,
+        orderBy: { updatedAt: 'desc' }
+      }),
+      prisma.gym.count({ where: whereCondition })
+    ]);
 
-  if (gymsInDb.length >= 10 && isDataFresh) {
-    console.log('--- Serving from local DB (Sufficient & Fresh data) ---');
-    
-   
-    const skip = (Number(page) - 1) * Number(limit);
-    const take = Number(limit);
-    const paginatedGyms = gymsInDb.slice(skip, skip + take);
-
-    return formatPaginationResponse(paginatedGyms, gymsInDb.length, Number(page), Number(limit));
+    return formatPaginationResponse(gyms, total, Number(page), Number(limit));
   }
 
-
+  // ৫. যদি ডাটা না থাকে বা পুরাতন হয়, তবেই Apify কল হবে
   try {
-    console.log('--- Not enough data or Old data. Triggering Apify ---');
-   
+    console.log('--- Data Stale or Missing. Triggering Apify ---');
     const freshGyms = await fetchNearbyGymsFromApify({ lat, lng, radiusKm: radius });
 
     if (freshGyms && freshGyms.length > 0) {
@@ -167,11 +169,6 @@ const getNearbyGymsFromDbAndApify = async (params: any) => {
           update: { 
             gymName: gym.gymName,
             gymAddress: gym.gymAddress,
-            imageUrl: gym.imageUrl,
-            rating: gym.rating,
-            reviewsCount: gym.reviewsCount,
-            website: gym.website,
-            phone: gym.phone,
             updatedAt: new Date() 
           },
           create: { ...gym }
@@ -179,32 +176,27 @@ const getNearbyGymsFromDbAndApify = async (params: any) => {
       }
     }
   } catch (error) {
-    console.error('Apify sync error, continuing with available records');
+    console.error('Apify sync failed');
   }
 
-
-  const finalTotal = await prisma.gym.count({ where: whereCondition });
-  const finalGyms = await prisma.gym.findMany({
-    where: whereCondition,
-    include: {
-      trainers: {
-        include: { user: { select: { fullName: true, image: true } } }
-      }
-    },
-    skip: (Number(page) - 1) * Number(limit),
-    take: Number(limit),
-    orderBy: { updatedAt: 'desc' }
-  });
+  // ৬. সিঙ্ক শেষে ফাইনাল প্যাগিনেটেড রেজাল্ট
+  const [finalGyms, finalTotal] = await Promise.all([
+    prisma.gym.findMany({
+      where: whereCondition,
+      include: { trainers: { include: { user: { select: { fullName: true, image: true } } } } },
+      skip,
+      take,
+      orderBy: { updatedAt: 'desc' }
+    }),
+    prisma.gym.count({ where: whereCondition })
+  ]);
 
   return formatPaginationResponse(finalGyms, finalTotal, Number(page), Number(limit));
 };
 
 const getNearbyGymsForAuthFromDbAndApify = async (userId: string, params: any) => {
-
   const result = await getNearbyGymsFromDbAndApify(params);
-
   if (!result.data || result.data.length === 0) return result;
-
 
   const favoriteGyms = await prisma.favoriteGyms.findMany({
     where: { userId, googlePlaceId: { in: result.data.map((g: any) => g.googlePlaceId) } },
@@ -213,7 +205,6 @@ const getNearbyGymsForAuthFromDbAndApify = async (userId: string, params: any) =
 
   const favoriteSet = new Set(favoriteGyms.map(f => f.googlePlaceId));
 
-  // isFavorite and Affiliated Trainers (Michael's Requirement)
   const enrichedData = result.data.map((gym: any) => ({
     ...gym,
     isFavorite: favoriteSet.has(gym.googlePlaceId),
@@ -224,10 +215,7 @@ const getNearbyGymsForAuthFromDbAndApify = async (userId: string, params: any) =
     }))
   }));
 
-  return {
-    ...result,
-    data: enrichedData
-  };
+  return { ...result, data: enrichedData };
 };
 
 const searchAndSyncGyms = async (params: any) => {
