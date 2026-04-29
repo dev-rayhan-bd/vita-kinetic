@@ -290,49 +290,70 @@ programEndDate.setDate(programEndDate.getDate() + (product.durationWeeks * 7));
 //   const isAdmin = role === UserRoleEnum.ADMIN || role === UserRoleEnum.SUPER_ADMIN;
 //   const paginationOptions = calculatePagination(options);
 
-  
+ 
 //   const whereConditions: any = isAdmin ? {} : { userId };
 
- 
+
 //   if (!isAdmin) {
 //     whereConditions.paymentStatus = { not: PaymentStatus.PENDING };
 //   }
 
-//   const total = await prisma.order.count({ where: whereConditions });
 
-//   const result = await prisma.order.findMany({
-//     where: whereConditions,
-//     include: {
-//       product: true,
-//       trainer: {
-//         include: { user: { select: { fullName: true, email: true, image: true } } }
+//   if (options?.searchTerm) {
+//     whereConditions.OR = [
+//       { product: { productName: { contains: options.searchTerm, mode: 'insensitive' } } },
+//       { trainer: { user: { fullName: { contains: options.searchTerm, mode: 'insensitive' } } } }
+//     ];
+//   }
+
+//   if (options?.currentState) {
+//     whereConditions.currentState = options.currentState;
+//   }
+
+
+//   const [total, result] = await prisma.$transaction([
+//     prisma.order.count({ where: whereConditions }),
+//     prisma.order.findMany({
+//       where: whereConditions,
+//       include: {
+//         product: true,
+//         trainer: {
+//           include: { user: { select: { fullName: true, email: true, image: true } } }
+//         },
 //       },
-//     },
-//     orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
-//     skip: paginationOptions.skip,
-//     take: paginationOptions.limit,
-//   });
+//       orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
+//       skip: paginationOptions.skip,
+//       take: paginationOptions.limit,
+//     })
+//   ]);
 
-
+//   // ৫. dynamic status maping (Michael's Core Requirement)
 //   const flattenedResult = result.map((order) => {
 //     const now = new Date();
     
-
+//     // count program end date: CreatedAt + (durationWeeks * 7 days)
 //     const startDate = new Date(order.createdAt);
 //     const endDate = new Date(startDate);
 //     endDate.setDate(startDate.getDate() + (order.durationWeeks * 7));
 
-//     let finalDisplayStatus = order.currentState; // ACTIVE, COMPLETED, CANCELLED
+//     let finalDisplayStatus = order.currentState as string;
 
-//     // Michael's Logic: 'COMPLETED' if expired, 'ACTIVE' if within duration, 'CANCELLED' if cancelled
-//     if (order.currentState === 'ACTIVE' && now > endDate) {
-//       finalDisplayStatus = 'COMPLETED' as any;
+ 
+//     if (order.currentState === 'ACTIVE') {
+//       if (now > endDate) {
+//         finalDisplayStatus = 'COMPLETED';
+//       } else {
+//         finalDisplayStatus = 'ACTIVE';
+//       }
+//     } else {
+      
+//       finalDisplayStatus = order.currentState;
 //     }
 
 //     return {
 //       ...order,
 //       displayStatus: finalDisplayStatus, 
-//       endDate: endDate,
+//       programEndDate: endDate,
 //       showInvoiceButton: order.paymentStatus === 'COMPLETED', 
 //       trainer: order.trainer ? {
 //         trainerName: order.trainer.user?.fullName,
@@ -347,15 +368,15 @@ programEndDate.setDate(programEndDate.getDate() + (product.durationWeeks * 7));
 const getOrdersListFromDb = async (userId: string, role?: string, options?: ISearchAndFilterOptions) => {
   const isAdmin = role === UserRoleEnum.ADMIN || role === UserRoleEnum.SUPER_ADMIN;
   const paginationOptions = calculatePagination(options);
+  const now = new Date();
 
- 
+  
   const whereConditions: any = isAdmin ? {} : { userId };
 
-
+  
   if (!isAdmin) {
     whereConditions.paymentStatus = { not: PaymentStatus.PENDING };
   }
-
 
   if (options?.searchTerm) {
     whereConditions.OR = [
@@ -364,55 +385,58 @@ const getOrdersListFromDb = async (userId: string, role?: string, options?: ISea
     ];
   }
 
+
   if (options?.currentState) {
-    whereConditions.currentState = options.currentState;
+    const statusFilter = options.currentState.toUpperCase();
+
+    if (statusFilter === 'ACTIVE') {
+    
+      whereConditions.currentState = 'ACTIVE';
+    } 
+    else if (statusFilter === 'COMPLETED') {
+   
+      whereConditions.OR = [
+        { currentState: 'COMPLETED' },
+        { currentState: 'ACTIVE' } 
+      ];
+    } 
+    else {
+      whereConditions.currentState = statusFilter;
+    }
   }
 
-
-  const [total, result] = await prisma.$transaction([
-    prisma.order.count({ where: whereConditions }),
-    prisma.order.findMany({
-      where: whereConditions,
-      include: {
-        product: true,
-        trainer: {
-          include: { user: { select: { fullName: true, email: true, image: true } } }
-        },
+  const result = await prisma.order.findMany({
+    where: whereConditions,
+    include: {
+      product: true,
+      trainer: {
+        include: { user: { select: { fullName: true, email: true, image: true } } }
       },
-      orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
-      skip: paginationOptions.skip,
-      take: paginationOptions.limit,
-    })
-  ]);
+    },
+    orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
+   
+  });
 
-  // ৫. dynamic status maping (Michael's Core Requirement)
-  const flattenedResult = result.map((order) => {
-    const now = new Date();
-    
-    // count program end date: CreatedAt + (durationWeeks * 7 days)
+  let mappedResult = result.map((order) => {
     const startDate = new Date(order.createdAt);
     const endDate = new Date(startDate);
     endDate.setDate(startDate.getDate() + (order.durationWeeks * 7));
 
     let finalDisplayStatus = order.currentState as string;
 
- 
     if (order.currentState === 'ACTIVE') {
       if (now > endDate) {
         finalDisplayStatus = 'COMPLETED';
       } else {
         finalDisplayStatus = 'ACTIVE';
       }
-    } else {
-      
-      finalDisplayStatus = order.currentState;
     }
 
     return {
       ...order,
-      displayStatus: finalDisplayStatus, 
+      displayStatus: finalDisplayStatus,
       programEndDate: endDate,
-      showInvoiceButton: order.paymentStatus === 'COMPLETED', 
+      showInvoiceButton: order.paymentStatus === 'COMPLETED',
       trainer: order.trainer ? {
         trainerName: order.trainer.user?.fullName,
         trainerEmail: order.trainer.user?.email,
@@ -421,9 +445,20 @@ const getOrdersListFromDb = async (userId: string, role?: string, options?: ISea
     };
   });
 
-  return formatPaginationResponse(flattenedResult, total, paginationOptions.page, paginationOptions.limit);
-};
 
+  if (options?.currentState) {
+    const filter = options.currentState.toUpperCase();
+    mappedResult = mappedResult.filter(order => order.displayStatus === filter);
+  }
+
+  //  (In-memory pagination after filtering)
+  const total = mappedResult.length;
+  const skip = paginationOptions.skip;
+  const limit = paginationOptions.limit;
+  const paginatedData = mappedResult.slice(skip, skip + limit);
+
+  return formatPaginationResponse(paginatedData, total, paginationOptions.page, paginationOptions.limit);
+};
 const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAndFilterOptions) => {
   // Calculate pagination
   const paginationOptions = calculatePagination({
