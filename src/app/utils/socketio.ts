@@ -116,12 +116,20 @@ export function setupSocketIO(server: HTTPServer) {
           },
         });
 
-        await notificationService.sendNotification(
+        // await notificationService.sendNotification(
+        //   'New Message',
+        //   `${user.fullName || 'Someone'} sent you a new message.`,
+        //   payload.receiverId,
+        // );
+const notification = await notificationService.sendNotification(
           'New Message',
           `${user.fullName || 'Someone'} sent you a new message.`,
           payload.receiverId,
+          JSON.stringify({ type: 'MESSAGE', roomId: room.id, senderId: id }) // Metadata for client-side handling
         );
 
+       
+        messagesNameSpace.to(payload.receiverId).emit('new-notification', notification);
         // Emit to room
         const roomName = [id, payload.receiverId].sort().join('-');
         socket.join(roomName);

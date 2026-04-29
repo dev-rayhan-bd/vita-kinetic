@@ -14,6 +14,7 @@ const sendNotification = async (
   title: string,
   body: string,
   userId: string,
+    data?: string, 
 ) => {
   if (!title || !body || !userId) {
     throw new Error(
@@ -31,15 +32,16 @@ const sendNotification = async (
   try {
     // await admin.messaging().send(message);
 
-    await prisma.notification.create({
+    const newNotification = await prisma.notification.create({
       data: {
         title,
         body,
         userId,
+         data: data || null,
       },
     });
     console.log('Notification sent successfully');
-    return { title, body, userId };
+    return newNotification;
   } catch (error) {
     console.error('Error sending notification:', error);
     throw error;
