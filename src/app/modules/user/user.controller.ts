@@ -22,18 +22,23 @@ const registerUser = catchAsync(async (req, res) => {
 const trainerRegisterUser = catchAsync(async (req, res) => {
   const user = req.user as any;
   const file = req.file;
-  if (!file) {
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      'Certification document file is required.',
-    );
-  }
+  // if (!file) {
+  //   throw new AppError(
+  //     httpStatus.BAD_REQUEST,
+  //     'Certification document file is required.',
+  //   );
+  // }
   // Upload to DigitalOcean
-  const fileUrl = await uploadFileToS3(file, 'trainer-certification-documents');
+  // const fileUrl = await uploadFileToS3(file, 'trainer-certification-documents');
+    let fileUrl = null;
+  if (file) {
+    const uploadedFile = await uploadFileToS3(file, 'trainer-certification-documents');
+    fileUrl = (uploadedFile as any).url || uploadedFile; 
+  }
   const result = await UserServices.trainerRegisterUserIntoDB(
     user.id,
     req.body,
-    fileUrl,
+    fileUrl as string
   );
 
   sendResponse(res, {
