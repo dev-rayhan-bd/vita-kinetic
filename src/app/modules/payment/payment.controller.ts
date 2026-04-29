@@ -606,10 +606,12 @@ case 'checkout.session.completed': {
     else if (subscriptionOfferId) {
       console.log('🚀 Triggering Trainer Plan Activation for:', userId);
       try {
+        const referralId = session.metadata?.referralId || undefined;
         await userSubscriptionService.createUserSubscriptionFromWebhook(
           userId,
           subscriptionOfferId,
-          subscriptionId
+          subscriptionId,
+          referralId
         );
         console.log('✅ Trainer Platform Plan activated successfully');
       } catch (error: any) {
@@ -1530,7 +1532,9 @@ case 'checkout.session.completed': {
       break;
     }
 
-//     case 'invoice.payment_succeeded': {
+
+//stripe theke billing date niye 
+// case 'invoice.payment_succeeded': {
 //       const paidInvoice = event.data.object as any;
 //       const subscriptionId =
 //         typeof paidInvoice.subscription === 'string'
@@ -1545,101 +1549,61 @@ case 'checkout.session.completed': {
 //         typeof paidInvoice.payment_intent === 'string'
 //           ? paidInvoice.payment_intent
 //           : paidInvoice.payment_intent?.id;
-
+// const stripeSubscription: any = await stripe.subscriptions.retrieve(subscriptionId);
+//   const nextBillingDate = new Date(stripeSubscription.current_period_end * 1000);
 //       if (!subscriptionId) {
 //         console.log('No subscription ID in invoice');
 //         break;
 //       }
 
 //       try {
-//         // Check if this is a product order subscription
+//         //  (Order table check)
 //         const productOrder = await prisma.order.findFirst({
-//           where: {
-//             stripeSubscriptionId: subscriptionId,
-//           },
-//           include: {
-//             user: true,
-//             product: true,
-//           },
+//           where: { stripeSubscriptionId: subscriptionId },
+//           include: { user: true, product: true },
 //         });
 
 //         if (productOrder) {
-//           // Handle product subscription payment
-//           console.log(
-//             'Processing recurring payment for product order:',
-//             productOrder.id,
-//           );
+//           // =================================================================
+//           // SCENARIO A: PRODUCT SUBSCRIPTION (Member buying from Trainer)
+//           // =================================================================
+//           console.log('📝 Processing recurring payment for product order:', productOrder.id);
 
-//           // Calculate next billing date based on invoice frequency
-//           let nextBillingDate = new Date();
-//           if (productOrder.invoiceFrequency === 'WEEKLY') {
-//             nextBillingDate.setDate(nextBillingDate.getDate() + 7);
-//           } else if (productOrder.invoiceFrequency === 'MONTHLY') {
-//             nextBillingDate.setMonth(nextBillingDate.getMonth() + 1);
-//           } else if (productOrder.invoiceFrequency === 'ANNUALLY') {
-//             nextBillingDate.setFullYear(nextBillingDate.getFullYear() + 1);
-//           }
+//           // let nextBillingDate = new Date();
+//           // if (productOrder.invoiceFrequency === 'WEEKLY') nextBillingDate.setDate(nextBillingDate.getDate() + 7);
+//           // else if (productOrder.invoiceFrequency === 'MONTHLY') nextBillingDate.setMonth(nextBillingDate.getMonth() + 1);
+//           // else if (productOrder.invoiceFrequency === 'ANNUALLY') nextBillingDate.setFullYear(nextBillingDate.getFullYear() + 1);
 
-//           // Update order with next billing date
 //           await prisma.order.update({
 //             where: { id: productOrder.id },
 //             data: {
 //               nextBillingDate,
-//               subscriptionStatus: SubscriptionStatus.ACTIVE,
+//               subscriptionStatus: 'ACTIVE',
 //               invoice: paidInvoice.hosted_invoice_url || undefined,
 //             },
 //           });
 
-//           // Update UserSubscription endDate for product subscription tracking
 //           await prisma.userSubscription.updateMany({
-//             where: {
-//               stripeSubscriptionId: subscriptionId,
-//               productId: productOrder.productId,
-//             },
-//             data: {
-//               endDate: nextBillingDate,
-//               paymentStatus: PaymentStatus.COMPLETED,
-//             },
+//             where: { stripeSubscriptionId: subscriptionId, productId: productOrder.productId },
+//             data: { endDate: nextBillingDate, paymentStatus: 'COMPLETED' },
 //           });
-//           console.log(
-//             '✅ Updated UserSubscription endDate to:',
-//             nextBillingDate,
-//           );
 
-//           // Check for existing payment by subscriptionId and orderId to avoid duplicates
+//           //  (Idempotency)
 //           const existingPayment = await prisma.payment.findFirst({
-//             where: {
-//               OR: [
-//                 { invoiceId: invoiceId },
-//                 {
-//                   stripeSubscriptionId: subscriptionId,
-//                   orderId: productOrder.id,
-//                 },
-//               ],
-//             },
+//             where: { OR: [{ invoiceId: invoiceId }, { stripeSubscriptionId: subscriptionId, orderId: productOrder.id }] },
 //           });
 
 //           if (existingPayment) {
-//             // Update existing payment with invoice details
 //             await prisma.payment.update({
 //               where: { id: existingPayment.id },
 //               data: {
-//                 orderId: productOrder.id,
-//                 invoiceId: invoiceId,
-//                 paymentIntentId:
-//                   paymentIntentId || existingPayment.paymentIntentId,
+//                 paymentIntentId: paymentIntentId || existingPayment.paymentIntentId,
+//                 status: 'COMPLETED',
 //                 invoice: paidInvoice.hosted_invoice_url || undefined,
-//                 status: PaymentStatus.COMPLETED,
-//                 paymentAmount: paidInvoice.amount_paid
-//                   ? paidInvoice.amount_paid / 100
-//                   : existingPayment.paymentAmount,
+//                 paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : existingPayment.paymentAmount,
 //               },
 //             });
-//             console.log(
-//               '✅ Updated existing payment record with invoice details',
-//             );
 //           } else {
-//             // Create new payment record only if none exists
 //             await prisma.payment.create({
 //               data: {
 //                 userId: productOrder.userId,
@@ -1647,341 +1611,100 @@ case 'checkout.session.completed': {
 //                 productId: productOrder.productId,
 //                 paymentIntentId: paymentIntentId || '',
 //                 invoiceId: invoiceId,
-//                 stripeSubscriptionId: subscriptionId || '',
-//                 paymentAmount: paidInvoice.amount_paid
-//                   ? paidInvoice.amount_paid / 100
-//                   : 0,
+//                 stripeSubscriptionId: subscriptionId,
+//                 paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0,
 //                 amountProvider: customerId || '',
-//                 status: PaymentStatus.COMPLETED,
+//                 status: 'COMPLETED',
 //                 invoice: paidInvoice.hosted_invoice_url || '',
 //               },
 //             });
-//             console.log('✅ Created payment record for product subscription');
 //           }
 
-//           // =================================================================
-//           // TRANSFER PAYMENT TO TRAINER (if trainer exists)
-//           // =================================================================
 //           if (productOrder.trainerId) {
-//             const paymentAmount = paidInvoice.amount_paid || 0;
-
-//             console.log(
-//               `💸 Initiating trainer payment transfer for recurring order ${productOrder.id}`,
-//             );
-
-//             const transferResult = await transferToTrainerAccount({
+//             await transferToTrainerAccount({
 //               orderId: productOrder.id,
 //               trainerId: productOrder.trainerId,
-//               amount: paymentAmount,
+//               amount: paidInvoice.amount_paid || 0,
 //               paymentIntentId: paymentIntentId || `invoice-${invoiceId}`,
-//               reason: `Recurring payment for product: ${productOrder.product?.productName}`,
+//               reason: `Recurring payment for: ${productOrder.product?.productName}`,
 //             });
-
-//             if (transferResult.success) {
-//               console.log(
-//                 `✅ Trainer transfer successful: ${transferResult.message}`,
-//               );
-//             } else {
-//               console.error(
-//                 `❌ Trainer transfer failed: ${transferResult.message}`,
-//                 transferResult.error,
-//               );
-//             }
 //           }
 
-//           // Send email notification for product subscription payment
+        
 //           if (productOrder.user?.email) {
-//             try {
-//               console.log(
-//                 'Sending product subscription payment email to:',
-//                 productOrder.user.email,
-//               );
-
-//               await emailSender(
-//                 `Payment Successful - ${productOrder.product?.productName || 'Product Subscription'}`,
-//                 productOrder.user.email,
-//                 `<!DOCTYPE html>
-// <html>
-// <head>
-//     <meta charset="UTF-8">
-//     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-//     <style>
-//         body {
-//             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-//             line-height: 1.6;
-//             color: #333333;
-//             margin: 10px;
-//             padding: 10px;
-//             background-color: #f9f9f9;
-//         }
-//         .container {
-//             max-width: 600px;
-//             margin: 0 auto;
-//             background-color: #ffffff;
-//             border-radius: 8px;
-//             overflow: hidden;
-//             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-//         }
-//         .header {
-//             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-//             padding: 30px 20px;
-//             text-align: center;
-//             color: white;
-//         }
-//         .content {
-//             padding: 30px;
-//         }
-//         .invoice-section {
-//             background-color: #f7fafc;
-//             padding: 20px;
-//             border-radius: 6px;
-//             border-left: 4px solid #667eea;
-//             margin: 25px 0;
-//         }
-//         .invoice-link {
-//             display: inline-block;
-//             background-color: #667eea;
-//             color: white;
-//             padding: 12px 24px;
-//             text-decoration: none;
-//             border-radius: 5px;
-//             font-weight: bold;
-//             margin-top: 10px;
-//         }
-//     </style>
-// </head>
-// <body>
-//     <div class="container">
-//         <div class="header">
-//             <h1>Payment Successful! 💳</h1>
-//         </div>
-//         <div class="content">
-//             <p><strong>Dear ${productOrder.user.fullName},</strong></p>
-//             <p>Your recurring payment for <strong>${productOrder.product?.productName || 'Product Subscription'}</strong> has been processed successfully.</p>
-//             <div class="invoice-section">
-//                 <p><strong>Payment Amount:</strong> $${paidInvoice.amount_paid ? (paidInvoice.amount_paid / 100).toFixed(2) : '0.00'}</p>
-//                 <p><strong>Next Billing Date:</strong> ${productOrder.nextBillingDate ? new Date(productOrder.nextBillingDate).toLocaleDateString() : 'N/A'}</p>
-//                 ${paidInvoice.hosted_invoice_url ? `<a href="${paidInvoice.hosted_invoice_url}" class="invoice-link">View Invoice</a>` : ''}
-//             </div>
-//             <p>Thank you for your continued subscription!</p>
-//             <p><strong>Best regards,<br/>The VitaKinetic Team</strong></p>
-//         </div>
-//     </div>
-// </body>
-// </html>`,
-//               );
-//               console.log(
-//                 '✅ Product subscription payment email sent successfully',
-//               );
-//             } catch (emailError) {
-//               console.error(
-//                 '❌ Failed to send product subscription email:',
-//                 emailError,
-//               );
-//             }
+//             await emailSender(
+//               `Payment Successful - ${productOrder.product?.productName}`,
+//               productOrder.user.email,
+//               `<!DOCTYPE html><html><head><style>body{font-family:sans-serif;line-height:1.6;color:#333;background-color:#f9f9f9}.container{max-width:600px;margin:20px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 4px 6px rgba(0,0,0,0.1)}.header{background:#8FAF9A;padding:20px;text-align:center;color:white;border-radius:8px 8px 0 0}.invoice-box{background:#f7fafc;padding:20px;border-left:4px solid #8FAF9A;margin:20px 0}.btn{display:inline-block;background:#8FAF9A;color:#000;padding:12px 25px;text-decoration:none;border-radius:5px;font-weight:bold}</style></head><body><div class="container"><div class="header"><h2>Payment Confirmed! ✅</h2></div><div class="content"><p>Dear <strong>${productOrder.user.fullName}</strong>,</p><p>Your recurring payment for <strong>${productOrder.product?.productName}</strong> has been processed successfully.</p><div class="invoice-box"><p><strong>Amount Paid:</strong> $${(paidInvoice.amount_paid / 100).toFixed(2)}</p><p><strong>Next Billing:</strong> ${nextBillingDate.toLocaleDateString()}</p></div><p>Click below to download your official receipt:</p><div style="text-align:center"><a href="${paidInvoice.hosted_invoice_url}" class="btn">View Invoice</a></div><p>Thank you for staying with VitaKinetic!</p></div></div></body></html>`
+//             );
 //           }
-//         } else {
-//           // Handle user subscription payment (existing logic)
-//           const userId = paidInvoice.lines.data[0]?.metadata?.userId;
-
-//           if (!userId) {
-//             console.log('Missing userId in subscription metadata');
-//             break;
-//           }
+//           console.log('✅ Product subscription payment processed');
+//         } 
+        
+//         else {
+//           // =================================================================
+//           // SCENARIO B: TRAINER PLATFORM PLAN (Trainer paying Michael)
+//           // =================================================================
+//           console.log('🚀 Processing Platform Plan renewal for subscription:', subscriptionId);
 
 //           const user = await prisma.user.findFirst({
-//             where: { id: userId },
+//             where: { stripeSubscriptionId: subscriptionId }
 //           });
 
-//           if (!user) {
-//             console.log('User not found for subscription payment');
-//             break;
-//           }
+//           if (user) {
+         
+//             await prisma.payment.create({
+//               data: {
+//                 userId: user.id,
+//                 stripeSubscriptionId: subscriptionId,
+//                 invoiceId: invoiceId,
+//                 paymentIntentId: paymentIntentId || '',
+//                 paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0,
+//                 amountProvider: customerId || '',
+//                 status: 'COMPLETED',
+//                 invoice: paidInvoice.hosted_invoice_url || '',
+//               },
+//             });
 
-//           // Send subscription activation/renewal email
-//           if (user.email) {
-//             try {
-//               console.log(
-//                 'Sending user subscription payment email to:',
-//                 user.email,
-//               );
+         
+//             const stripeSub: any = await stripe.subscriptions.retrieve(subscriptionId);
+//             const newEndDate = new Date(stripeSub.current_period_end * 1000);
 
-//               const latestInvoice = paidInvoice.hosted_invoice_url;
+//             await prisma.userSubscription.updateMany({
+//               where: { stripeSubscriptionId: subscriptionId },
+//               data: { endDate: newEndDate, paymentStatus: 'COMPLETED' },
+//             });
 
-//               await emailSender(
-//                 'Your Subscription Payment Successful',
-//                 user.email,
-//                 `<!DOCTYPE html>
-// <html>
-// <head>
-//     <meta charset="UTF-8">
-//     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-//     <style>
-//         body {
-//             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-//             line-height: 1.6;
-//             color: #333333;
-//             margin: 10px;
-//             padding: 10px;
-//             background-color: #f9f9f9;
-//         }
-//         .container {
-//             max-width: 600px;
-//             margin: 0 auto;
-//             background-color: #ffffff;
-//             border-radius: 8px;
-//             overflow: hidden;
-//             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-//         }
-//         .header {
-//             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-//             padding: 30px 20px;
-//             text-align: center;
-//             color: white;
-//         }
-//         .logo {
-//             font-size: 24px;
-//             font-weight: bold;
-//             margin-bottom: 10px;
-//         }
-//         .content {
-//             padding: 30px;
-//         }
-//         .greeting {
-//             font-size: 18px;
-//             font-weight: bold;
-//             margin-bottom: 20px;
-//             color: #2d3748;
-//         }
-//         .message {
-//             margin-bottom: 25px;
-//             font-size: 16px;
-//             color: #4a5568;
-//         }
-//         .invoice-section {
-//             background-color: #f7fafc;
-//             padding: 20px;
-//             border-radius: 6px;
-//             border-left: 4px solid #667eea;
-//             margin: 25px 0;
-//         }
-//         .invoice-title {
-//             font-weight: bold;
-//             color: #2d3748;
-//             margin-bottom: 10px;
-//         }
-//         .invoice-link {
-//             display: inline-block;
-//             background-color: #667eea;
-//             color: white;
-//             padding: 12px 24px;
-//             text-decoration: none;
-//             border-radius: 5px;
-//             font-weight: bold;
-//             margin-top: 10px;
-//         }
-//         .invoice-link:hover {
-//             background-color: #5a67d8;
-//         }
-//         .support {
-//             margin-top: 30px;
-//             padding-top: 20px;
-//             border-top: 1px solid #e2e8f0;
-//             color: #718096;
-//         }
-//         .footer {
-//             background-color: #edf2f7;
-//             padding: 20px;
-//             text-align: center;
-//             font-size: 14px;
-//             color: #718096;
-//         }
-//         .signature {
-//             margin-top: 25px;
-//             color: #2d3748;
-//             font-weight: bold;
-//         }
-//     </style>
-// </head>
-// <body>
-//     <div class="container">
-//         <div class="header">
-//             <div class="logo"> VitaKinetic </div>
-//             <h1>Subscription Activated</h1>
-//         </div>
-        
-//         <div class="content">
-//             <div class="greeting">Dear ${user.fullName},</div>
+//             await prisma.user.update({
+//               where: { id: user.id },
+//               data: { 
+//                 isSubscribed: true, 
+//                 subscriptionEnd: newEndDate, 
+//                 isProfileComplete: true 
+//               },
+//             });
+
+//             console.log(`✅ Platform renewal recorded for: ${user.email}`);
+
             
-//             <div class="message">
-//                 Thank you for subscribing! Your subscription is now active and you can start enjoying all the premium features immediately.
-//             </div>
-
-//             <div class="invoice-section">
-//                 <div class="invoice-title">📄 Your Invoice</div>
-//                 <p>You can view and download your invoice directly from our secure payment portal:</p>
-//                 ${
-//                   latestInvoice
-//                     ? `<a href="${latestInvoice}" class="invoice-link" target="_blank">
-//                         View & Download Invoice
-//                       </a>`
-//                     : `<p style="color: #8FAF9A;">Invoice link will be available shortly. If you don't receive it within 24 hours, please contact support.</p>`
-//                 }
-                
-//             </div>
-
-//             <div class="message">
-//                 <strong>What's next?</strong><br>
-//                 • Access your premium features immediately<br>
-//                 • Manage your subscription from your account settings<br>
-//                 • Receive automatic receipts for future payments
-//             </div>
-
-//             <div class="support">
-//                 <strong>Need Help?</strong><br>
-//                 If you have any questions or need assistance, our support team is here to help!<br>
-//                 📧 Email: support@vitakinetic.com<br>
-//                 ⏰ Hours: Monday-Friday, 9AM-6PM
-//             </div>
-
-//             <div class="signature">
-//                 Best regards,<br>
-//                 <strong>The VitaKinetic Team</strong>
-//             </div>
-//         </div>
-
-//         <div class="footer">
-//             <p>©${new Date().getFullYear()} VitaKinetic. All rights reserved.</p>
-//             <p>You're receiving this email because you recently subscribed to our service.</p>
-//         </div>
-//     </div>
-// </body>
-//                 </html>`,
-//               );
-//               console.log(
-//                 '✅ User subscription payment email sent successfully to:',
+//             if (user.email) {
+//               await emailSender(
+//                 'Your Trainer Subscription Renewed',
 //                 user.email,
+//                 `<!DOCTYPE html><html><head><style>body{font-family:sans-serif;line-height:1.6;color:#333;background-color:#f9f9f9}.container{max-width:600px;margin:20px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 4px 6px rgba(0,0,0,0.1)}.header{background:#667eea;padding:20px;text-align:center;color:white;border-radius:8px 8px 0 0}.invoice-box{background:#f7fafc;padding:20px;border-left:4px solid #667eea;margin:20px 0}.btn{display:inline-block;background:#667eea;color:white;padding:12px 25px;text-decoration:none;border-radius:5px;font-weight:bold}</style></head><body><div class="container"><div class="header"><h2>Subscription Active! 💎</h2></div><div class="content"><p>Dear <strong>${user.fullName}</strong>,</p><p>We are happy to inform you that your trainer platform subscription has been successfully renewed.</p><div class="invoice-box"><p><strong>Renewal Amount:</strong> $${(paidInvoice.amount_paid / 100).toFixed(2)}</p><p><strong>Valid Until:</strong> ${newEndDate.toLocaleDateString()}</p></div><p>You can access your dashboard and manage your clients immediately.</p><div style="text-align:center"><a href="${paidInvoice.hosted_invoice_url}" class="btn">Download Receipt</a></div><p>Best regards,<br/>The VitaKinetic Team</p></div></div></body></html>`
 //               );
-//             } catch (emailError) {
-//               console.error(
-//                 '❌ CRITICAL: Failed to send user subscription email:',
-//                 emailError,
-//               );
-//               // Log to external monitoring service if available
 //             }
 //           } else {
-//             console.error(
-//               '❌ CRITICAL: User has no email address, cannot send subscription notification',
-//             );
+//             console.log('⚠️ Scenario B: No user found for this subscription ID');
 //           }
 //         }
 //       } catch (error) {
-//         console.error('❌ Error processing invoice.payment_succeeded:', error);
+//         console.error('❌ Webhook Error in invoice.payment_succeeded:', error);
 //       }
-
 //       break;
 //     }
 
+    //custom bulling date
 case 'invoice.payment_succeeded': {
       const paidInvoice = event.data.object as any;
       const subscriptionId =
@@ -2004,7 +1727,7 @@ case 'invoice.payment_succeeded': {
       }
 
       try {
-        // ১. চেক করা হচ্ছে এটি কোনো প্রোডাক্ট সাবস্ক্রিপশন কি না (Order table check)
+        //  (Order table check)
         const productOrder = await prisma.order.findFirst({
           where: { stripeSubscriptionId: subscriptionId },
           include: { user: true, product: true },
@@ -2035,7 +1758,7 @@ case 'invoice.payment_succeeded': {
             data: { endDate: nextBillingDate, paymentStatus: 'COMPLETED' },
           });
 
-          // পেমেন্ট রেকর্ড তৈরি বা আপডেট (Idempotency)
+          //  (Idempotency)
           const existingPayment = await prisma.payment.findFirst({
             where: { OR: [{ invoiceId: invoiceId }, { stripeSubscriptionId: subscriptionId, orderId: productOrder.id }] },
           });
@@ -2067,7 +1790,7 @@ case 'invoice.payment_succeeded': {
             });
           }
 
-          // ট্রেইনার একাউন্টে ট্রান্সফার
+         
           if (productOrder.trainerId) {
             await transferToTrainerAccount({
               orderId: productOrder.id,
@@ -2078,7 +1801,7 @@ case 'invoice.payment_succeeded': {
             });
           }
 
-          // বায়ারকে ইমেইল পাঠানো
+          
           if (productOrder.user?.email) {
             await emailSender(
               `Payment Successful - ${productOrder.product?.productName}`,
@@ -2100,7 +1823,7 @@ case 'invoice.payment_succeeded': {
           });
 
           if (user) {
-            // ১. পেমেন্ট রেকর্ড তৈরি (এটি ছাড়া Earnings/Stats আপডেট হবে না)
+          
             await prisma.payment.create({
               data: {
                 userId: user.id,
@@ -2114,7 +1837,7 @@ case 'invoice.payment_succeeded': {
               },
             });
 
-            // ২. সাবস্ক্রিপশনের মেয়াদ আপডেট (Stripe থেকে লেটেস্ট ডাটা নিয়ে)
+        
             const stripeSub: any = await stripe.subscriptions.retrieve(subscriptionId);
             const newEndDate = new Date(stripeSub.current_period_end * 1000);
 
@@ -2134,7 +1857,7 @@ case 'invoice.payment_succeeded': {
 
             console.log(`✅ Platform renewal recorded for: ${user.email}`);
 
-            // ৩. ট্রেইনারকে ইমেইল পাঠানো
+         
             if (user.email) {
               await emailSender(
                 'Your Trainer Subscription Renewed',
