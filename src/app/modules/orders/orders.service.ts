@@ -165,7 +165,8 @@ const createOrdersIntoDb = async (
       } else {
         nextBillingDate.setFullYear(nextBillingDate.getFullYear() + 1);
       }
-      
+      const programEndDate = new Date();
+programEndDate.setDate(programEndDate.getDate() + (product.durationWeeks * 7)); 
 
       session = await stripe.checkout.sessions.create({
         mode: 'subscription',
@@ -187,6 +188,17 @@ const createOrdersIntoDb = async (
             quantity: 1,
           },
         ],
+ subscription_data: {
+
+    cancel_at: Math.floor(programEndDate.getTime() / 1000),
+    metadata: {
+      userId,
+      productId,
+      trainerId: product.userId || trainerId || '',
+      customPricingId: customPricingId || '',
+      orderType: 'subscription',
+    },
+  } as any,
         success_url: `${config.frontend_base_url}/order-success?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${config.frontend_base_url}/order-cancel`,
         metadata: {
@@ -273,304 +285,133 @@ const createOrdersIntoDb = async (
   });
 };
 
+
 // const getOrdersListFromDb = async (userId: string, role?: string, options?: ISearchAndFilterOptions) => {
-//   // Check if admin
 //   const isAdmin = role === UserRoleEnum.ADMIN || role === UserRoleEnum.SUPER_ADMIN;
+//   const paginationOptions = calculatePagination(options);
 
-//   // Calculate pagination
-//   const paginationOptions = calculatePagination({
-//     page: options?.page || 1,
-//     limit: options?.limit || 10,
-//     sortBy: options?.sortBy || 'createdAt',
-//     sortOrder: options?.sortOrder || 'desc',
-//   });
-
-//   // Build where conditions
+  
 //   const whereConditions: any = isAdmin ? {} : { userId };
 
-//   // Add status filter
-//   if (options?.orderStatus) {
-//     whereConditions.status = options.orderStatus as OrderStatus;
+ 
+//   if (!isAdmin) {
+//     whereConditions.paymentStatus = { not: PaymentStatus.PENDING };
 //   }
 
-//   // Add currentState filter
-//   if (options?.currentState) {
-//     whereConditions.currentState = options.currentState as OrderState;
-//   }
+//   const total = await prisma.order.count({ where: whereConditions });
 
-//   // Add payment status filter
-//   if (options?.paymentStatus) {
-//     whereConditions.paymentStatus = options.paymentStatus as PaymentStatus;
-//   }
-
-//   // Add search term for order-related fields
-//   if (options?.searchTerm) {
-//     whereConditions.OR = [
-//       {
-//         product: {
-//           productName: {
-//             contains: options.searchTerm,
-//             mode: 'insensitive',
-//           },
-//         },
-//       },
-//       {
-//         user: {
-//           fullName: {
-//             contains: options.searchTerm,
-//             mode: 'insensitive',
-//           },
-//         },
-//       },
-//       {
-//         user: {
-//           email: {
-//             contains: options.searchTerm,
-//             mode: 'insensitive',
-//           },
-//         },
-//       },
-//     ];
-//   }
-
-//   // Get total count
-//   const total = await prisma.order.count({
-//     where: whereConditions,
-//   });
-
-//   // Fetch paginated results
 //   const result = await prisma.order.findMany({
 //     where: whereConditions,
 //     include: {
-//       product: {
-//         select: {
-//           id: true,
-//           productName: true,
-//           productImage: true,
-//           price: true,
-//         },
-//       },
-//       // user: {
-//       //   select: {
-//       //     id: true,
-//       //     fullName: true,
-//       //     email: true,
-//       //   },
-//       // },
+//       product: true,
 //       trainer: {
-//         select: {
-//           userId: true,
-//           user: {
-//             select: {
-//               fullName: true,
-//               email: true,
-//               image: true,
-//             },
-//           },
-//         },
+//         include: { user: { select: { fullName: true, email: true, image: true } } }
 //       },
 //     },
-//     orderBy: {
-//       [paginationOptions.sortBy]: paginationOptions.sortOrder,
-//     },
+//     orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
 //     skip: paginationOptions.skip,
 //     take: paginationOptions.limit,
 //   });
 
-//   const flattenedResult = result.map((order) => ({
-//     ...order,
-//     trainer: order.trainer ? {
-//       userId: order.trainer.userId,
-//       trainerName: order.trainer.user?.fullName,
-//       trainerEmail: order.trainer.user?.email,
-//       trainerImage: order.trainer.user?.image,
-//     } : null,
-//   }));
 
-//   if (flattenedResult.length === 0) {
-//     return formatPaginationResponse([], total, paginationOptions.page, paginationOptions.limit);
-//   }
-
-//   return formatPaginationResponse(flattenedResult, total, paginationOptions.page, paginationOptions.limit);
-// };
-
-
-
-
-
-
-// const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAndFilterOptions) => {
-//   // Calculate pagination
-//   const paginationOptions = calculatePagination({
-//     page: options?.page || 1,
-//     limit: options?.limit || 10,
-//     sortBy: options?.sortBy || 'createdAt',
-//     sortOrder: options?.sortOrder || 'desc',
-//   });
-  
-//   // Build where conditions
-//   const whereConditions: any = {
-//     trainerId,
-//   };
-  
-//   // Add status filter  
-//   if (options?.orderStatus) {
-//     whereConditions.status = options.orderStatus as OrderStatus;
-//   }
-
-//   if (options?.productName) {
-//     whereConditions.product = {
-//       productName: {
-//         contains: options.productName,
-//         mode: 'insensitive',
-//       },
-//     };
-//   }
-
-//   // Add currentState filter
-//   if (options?.currentState) {
-//     whereConditions.currentState = options.currentState as OrderState;
-//   }
-  
-//   // Add payment status filter
-//   if (options?.paymentStatus) {
-//     whereConditions.paymentStatus = options.paymentStatus as PaymentStatus;
-//   }
-  
-//   // Add search term for order-related fields
-//   if (options?.searchTerm) {
-//     whereConditions.OR = [
-//       {
-//         user: {
-//           fullName: {
-//             contains: options.searchTerm,
-//             mode: 'insensitive',
-//           },
-//         },
-//       },
-//       {
-//         user: {
-//           email: {
-//             contains: options.searchTerm,
-//             mode: 'insensitive',
-//           },
-//         },
-//       },
-//     ];
-//   }
-  
-//   // Get total count
-//   const total = await prisma.order.count({
-//     where: whereConditions,
-//   });
-  
-//   // Fetch paginated results
-//   const result = await prisma.order.findMany({
-//     where: whereConditions,
-//     include: {
-//       product: {
-//         select: {
-//           id: true,
-//           productName: true,
-//           productImage: true,
-//           price: true,
-//         },
-//       },
-//       user: {
-//         select: {
-//           id: true,
-//           fullName: true,
-//           email: true,
-//           image: true,
-//         },
-//       },
-//       trainer: {
-//         select: {
-//           userId: true,
-//           user: {
-//             select: {
-//               fullName: true,
-//               email: true,
-//             },
-//           },
-//         },
-//       },
-//     },
-//     orderBy: {
-//       [paginationOptions.sortBy]: paginationOptions.sortOrder,
-//     },
-//     skip: paginationOptions.skip,
-//     take: paginationOptions.limit,
-//   });
-  
-//   if (result.length === 0) {
-//     return formatPaginationResponse([], total, paginationOptions.page, paginationOptions.limit);
-//   }
-
-//   // Flatten trainer info
 //   const flattenedResult = result.map((order) => {
-//     const { trainer, user, ...orderWithoutRelations } = order;
+//     const now = new Date();
+    
+
+//     const startDate = new Date(order.createdAt);
+//     const endDate = new Date(startDate);
+//     endDate.setDate(startDate.getDate() + (order.durationWeeks * 7));
+
+//     let finalDisplayStatus = order.currentState; // ACTIVE, COMPLETED, CANCELLED
+
+//     // Michael's Logic: 'COMPLETED' if expired, 'ACTIVE' if within duration, 'CANCELLED' if cancelled
+//     if (order.currentState === 'ACTIVE' && now > endDate) {
+//       finalDisplayStatus = 'COMPLETED' as any;
+//     }
+
 //     return {
-//       ...orderWithoutRelations,
-//       customer: {
-//         userId: user.id,
-//         customerName: user.fullName,
-//         customerEmail: user.email,
-//         customerImage: user.image,
-//       },
+//       ...order,
+//       displayStatus: finalDisplayStatus, 
+//       endDate: endDate,
+//       showInvoiceButton: order.paymentStatus === 'COMPLETED', 
+//       trainer: order.trainer ? {
+//         trainerName: order.trainer.user?.fullName,
+//         trainerEmail: order.trainer.user?.email,
+//         trainerImage: order.trainer.user?.image,
+//       } : null,
 //     };
 //   });
-  
+
 //   return formatPaginationResponse(flattenedResult, total, paginationOptions.page, paginationOptions.limit);
 // };
-
 const getOrdersListFromDb = async (userId: string, role?: string, options?: ISearchAndFilterOptions) => {
   const isAdmin = role === UserRoleEnum.ADMIN || role === UserRoleEnum.SUPER_ADMIN;
   const paginationOptions = calculatePagination(options);
 
-  
+ 
   const whereConditions: any = isAdmin ? {} : { userId };
 
- 
+
   if (!isAdmin) {
     whereConditions.paymentStatus = { not: PaymentStatus.PENDING };
   }
 
-  const total = await prisma.order.count({ where: whereConditions });
 
-  const result = await prisma.order.findMany({
-    where: whereConditions,
-    include: {
-      product: true,
-      trainer: {
-        include: { user: { select: { fullName: true, email: true, image: true } } }
+  if (options?.searchTerm) {
+    whereConditions.OR = [
+      { product: { productName: { contains: options.searchTerm, mode: 'insensitive' } } },
+      { trainer: { user: { fullName: { contains: options.searchTerm, mode: 'insensitive' } } } }
+    ];
+  }
+
+  if (options?.currentState) {
+    whereConditions.currentState = options.currentState;
+  }
+
+
+  const [total, result] = await prisma.$transaction([
+    prisma.order.count({ where: whereConditions }),
+    prisma.order.findMany({
+      where: whereConditions,
+      include: {
+        product: true,
+        trainer: {
+          include: { user: { select: { fullName: true, email: true, image: true } } }
+        },
       },
-    },
-    orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
-    skip: paginationOptions.skip,
-    take: paginationOptions.limit,
-  });
+      orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
+      skip: paginationOptions.skip,
+      take: paginationOptions.limit,
+    })
+  ]);
 
-
+  // ৫. dynamic status maping (Michael's Core Requirement)
   const flattenedResult = result.map((order) => {
     const now = new Date();
     
-
+    // count program end date: CreatedAt + (durationWeeks * 7 days)
     const startDate = new Date(order.createdAt);
     const endDate = new Date(startDate);
     endDate.setDate(startDate.getDate() + (order.durationWeeks * 7));
 
-    let finalDisplayStatus = order.currentState; // ACTIVE, COMPLETED, CANCELLED
+    let finalDisplayStatus = order.currentState as string;
 
-    // Michael's Logic: 'COMPLETED' if expired, 'ACTIVE' if within duration, 'CANCELLED' if cancelled
-    if (order.currentState === 'ACTIVE' && now > endDate) {
-      finalDisplayStatus = 'COMPLETED' as any;
+ 
+    if (order.currentState === 'ACTIVE') {
+      if (now > endDate) {
+        finalDisplayStatus = 'COMPLETED';
+      } else {
+        finalDisplayStatus = 'ACTIVE';
+      }
+    } else {
+      
+      finalDisplayStatus = order.currentState;
     }
 
     return {
       ...order,
       displayStatus: finalDisplayStatus, 
-      endDate: endDate,
+      programEndDate: endDate,
       showInvoiceButton: order.paymentStatus === 'COMPLETED', 
       trainer: order.trainer ? {
         trainerName: order.trainer.user?.fullName,
