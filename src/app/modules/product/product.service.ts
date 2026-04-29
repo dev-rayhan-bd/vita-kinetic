@@ -1,5 +1,5 @@
 import prisma from '../../utils/prisma';
-import { ProductStatus, UserRoleEnum, UserStatus } from '@prisma/client';
+import { OrderStatus, PaymentStatus, ProductStatus, UserRoleEnum, UserStatus } from '@prisma/client';
 import AppError from '../../errors/AppError';
 import httpStatus from 'http-status';
 import { deleteFileFromSpace } from '../../utils/deleteImage';
@@ -34,6 +34,7 @@ const createProductIntoDb = async (userId: string, data: any) => {
     data: {
       ...data,
       userId,
+      serviceTypeIds: data.serviceTypeIds || [], 
     },
   });
 
@@ -339,9 +340,19 @@ const getProductListFromDb = async (options?: ISearchAndFilterOptions) => {
   if (options?.invoiceFrequency) whereClause.invoiceFrequency = options.invoiceFrequency;
   if (options?.durationWeeks !== undefined) whereClause.durationWeeks = parseInt(String(options.durationWeeks));
   if (options?.status) whereClause.status = options.status;
+  // if (options?.serviceName) {
+  //   whereClause.user = { trainers: { some: { trainerServiceTypes: { some: { serviceType: { serviceName: options.serviceName } } } } } };
+  // }
   if (options?.serviceName) {
-    whereClause.user = { trainers: { some: { trainerServiceTypes: { some: { serviceType: { serviceName: options.serviceName } } } } } };
-  }
+  whereClause.serviceTypes = {
+    some: {
+      serviceName: {
+        contains: options.serviceName,
+        mode: 'insensitive'
+      }
+    }
+  };
+}
   if (options?.trainerId) whereClause.userId = options.trainerId;
   if (options?.trainerName) {
     whereClause.user = { ...whereClause.user, fullName: { contains: options.trainerName, mode: 'insensitive' } };
@@ -763,162 +774,6 @@ const getMyAllProductsNameFromDb = async (userId: string) => {
   return { data: result };
 }
 
-// const getMyProductsFromDb = async (
-//   userId: string,
-//   options?: ISearchAndFilterOptions,
-// ) => {
-//   const limit = Number(options?.limit || 10);
-//   const offset = options?.page
-//     ? (Number(options.page) - 1) * limit
-//     : Number(options?.offset || 0);
-
-//   const whereClause: any = {
-//     userId: userId,
-//     // isActive: true,
-//   };
-
-//   // Search filter
-//   if (options?.searchTerm) {
-//     whereClause.OR = [
-//       { productName: { contains: options.searchTerm, mode: 'insensitive' } },
-//       { description: { contains: options.description, mode: 'insensitive' } },
-//     ];
-//   }
-
-//   // Product name filter
-//   if (options?.productName) {
-//     whereClause.productName = {
-//       contains: options.productName,
-//       mode: 'insensitive',
-//     };
-//   }
-
-//   // Description filter
-//   if (options?.description) {
-//     whereClause.description = {
-//       contains: options.description,
-//       mode: 'insensitive',
-//     };
-//   }
-
-//   if (options?.status) {
-//     whereClause.status = options.status;
-//   };
-
-//   if (options?.isActive !== undefined) {
-//     let parsedIsActive: boolean | undefined;
-
-//     if (typeof options.isActive === 'boolean') {
-//       parsedIsActive = options.isActive;
-//     } else if (typeof options.isActive === 'string') {
-//       const value = options.isActive.trim().toLowerCase();
-//       if (value === 'true') parsedIsActive = true;
-//       if (value === 'false') parsedIsActive = false;
-//     }
-
-//     if (parsedIsActive !== undefined) {
-//       whereClause.isActive = parsedIsActive;
-//     }
-//   }
-    
-
-//   // Price range filter
-//   if (
-//     options?.priceMin !== undefined ||
-//     options?.priceMax !== undefined ||
-//     options?.priceRange
-//   ) {
-//     whereClause.price = {};
-//     if (options?.priceMin !== undefined) {
-//       whereClause.price.gte = Number(options.priceMin);
-//     }
-//     if (options?.priceMax !== undefined) {
-//       whereClause.price.lte = Number(options.priceMax);
-//     }
-//   }
-
-//   const sortBy = options?.sortBy || 'createdAt';
-//   const sortOrder = options?.sortOrder || 'desc';
-
-//  const [result, total, orders, adminApprovedCount, selfApprovedCount] =
-//     await Promise.all([
-//       prisma.product.findMany({
-//         where: whereClause,
-//         take: limit,
-//         skip: offset,
-//         orderBy: {
-//           [sortBy]: sortOrder,
-//         },
-//       }),
-//       prisma.product.count({ where: whereClause }),
-//       prisma.order.findMany({
-//         where: {
-//           product: {
-//             userId: userId,
-//           },
-//         },
-//       }),
-//       prisma.product.count({
-//         where: {
-//           AND: [whereClause, { isActive: true }],
-//         },
-//       }),
-//       prisma.product.count({
-//         where: {
-//           AND: [whereClause, { status: ProductStatus.ACTIVE }],
-//         },
-//       }),
-//     ]);
-
-//   const totalPages = Math.ceil(total / limit);
-//   const page = Number(options?.page || Math.floor(offset / limit) + 1);
-
-
-//   // Calculate summary statistics
-//   const totalSales = orders.length;
-//   const totalRevenue = orders.reduce((sum, order) => sum + order.totalPrice, 0);
-
-  
-
-//   const flattenedResult = result.map(product => ({
-//     id: product.id,
-//     productName: product.productName,
-//     description: product.description,
-//     productImage: product.productImage,
-//     durationWeeks: product.durationWeeks,
-//     price: product.price,
-//     totalPurchases: product.totalPurchased,
-//     totalRevenue: product.totalRevenue,
-//     views: product.views,
-//     ratingCount: product.ratingCount,
-//     avgRating: product.avgRating,
-//     createdAt: product.createdAt,
-//     updatedAt: product.updatedAt,
-//     status: product.status,
-//     isActive: product.isActive,
-//   }));
-
-//   return {
-//     data: flattenedResult.map(product => ({
-//       ...product,
-//     })),
-//     summary: {
-//       totalProducts: total,
-//       totalSales,
-//       totalRevenue: Number(totalRevenue.toFixed(2)),
-//       adminApproved: adminApprovedCount,
-//       selfApproved: selfApprovedCount,
-//     },
-//     meta: {
-//       page,
-//       limit,
-//       total,
-//       totalPages,
-//       hasNextPage: page < totalPages,
-//       hasPrevPage: page > 1,
-//     },
-//   };
-// }
 
 
 // const getMyProductsFromDb = async (userId: string, options?: ISearchAndFilterOptions) => {
@@ -927,6 +782,7 @@ const getMyAllProductsNameFromDb = async (userId: string) => {
 //     ? (Number(options.page) - 1) * limit
 //     : Number(options?.offset || 0);
 
+//   // 1. Filtering Logic for Search and List
 //   const whereClause: any = {
 //     userId: userId,
 //   };
@@ -965,31 +821,27 @@ const getMyAllProductsNameFromDb = async (userId: string) => {
 //   const sortBy = options?.sortBy || 'createdAt';
 //   const sortOrder = options?.sortOrder || 'desc';
 
-
+//   // 2. Fetch data, counts, and orders simultaneously
 //   const [result, total, allOrders, globalCounts] = await Promise.all([
-  
 //     prisma.product.findMany({
 //       where: whereClause,
 //       take: limit,
 //       skip: offset,
 //       orderBy: { [sortBy]: sortOrder },
 //     }),
-  
 //     prisma.product.count({ where: whereClause }),
-
 //     prisma.order.findMany({
 //       where: { product: { userId: userId } },
 //       select: { totalPrice: true }
 //     }),
-    
 //     prisma.product.aggregate({
 //       where: { userId: userId },
-//       _count: {
-//         id: true, // Total Products
-//       },
+//       _count: { id: true }, // Total count for Global summary
 //     })
 //   ]);
 
+//   // 3. Global Active Count (For Dashboard Tile)
+//   // Logic: Product is Admin Approved AND Trainer Enabled
 //   const totalActiveGlobal = await prisma.product.count({
 //     where: {
 //       userId: userId,
@@ -998,19 +850,33 @@ const getMyAllProductsNameFromDb = async (userId: string) => {
 //     }
 //   });
 
- 
+//   // 4. Revenue and Sales calculation
 //   const totalSales = allOrders.length;
 //   const totalRevenue = allOrders.reduce((sum, order) => sum + (order.totalPrice || 0), 0);
 
-  
+//   // 5. Identification for Top Selling (🔥 Flame Emoji Logic)
 //   const trainerStats = await prisma.product.aggregate({
 //     where: { userId: userId },
 //     _max: { totalPurchased: true }
 //   });
 //   const maxPurchasedCount = trainerStats._max.totalPurchased || 0;
 
- 
+//   // 6. Transforming Data with all Michael's requirements
 //   const flattenedResult = result.map(product => {
+//     // A. Logic for Michael's status visibility (Blocked by Admin vs Inactive)
+//     let displayStatus = "";
+//     if (product.isActive === false) {
+//       displayStatus = "Blocked by Admin";
+//     } else {
+//       displayStatus = product.status === ProductStatus.ACTIVE ? "Active" : "Inactive";
+//     }
+
+//     // B. Logic for "Spots Available" (e.g., 3/10)
+//     const capacity = product.capacity || 0;
+//     const activeClients = product.activeClients || 0;
+//     const remainingSpots = Math.max(0, capacity - activeClients);
+//     const spotsAvailable = capacity > 0 ? `${remainingSpots}/${capacity}` : "Unlimited";
+
 //     return {
 //       id: product.id,
 //       productName: product.productName,
@@ -1025,9 +891,15 @@ const getMyAllProductsNameFromDb = async (userId: string) => {
 //       avgRating: product.avgRating,
 //       createdAt: product.createdAt,
 //       updatedAt: product.updatedAt,
-//       status: product.status,
-//       isActive: product.isActive,
-//       // Michael's Flame Emoji Logic
+//       status: product.status,    // Trainer status
+//       isActive: product.isActive, // Admin approval status
+      
+//       // New fields for Frontend UI
+//       displayStatus,      // Clear status label
+//       spotsAvailable,     // "3/10" format
+//       isBlockedByAdmin: !product.isActive,
+      
+//       // Top Selling Badge (Flame Emoji 🔥)
 //       topSellingProduct: product.totalPurchased > 0 && product.totalPurchased === maxPurchasedCount,
 //     };
 //   });
@@ -1038,7 +910,6 @@ const getMyAllProductsNameFromDb = async (userId: string) => {
 //   return {
 //     data: flattenedResult,
 //     summary: {
-
 //       totalProducts: globalCounts._count.id,      
 //       totalActiveProducts: totalActiveGlobal,    
 //       activeTotalLabel: `${totalActiveGlobal}/${globalCounts._count.id}`, 
@@ -1109,10 +980,19 @@ const getMyProductsFromDb = async (userId: string, options?: ISearchAndFilterOpt
       orderBy: { [sortBy]: sortOrder },
     }),
     prisma.product.count({ where: whereClause }),
+    
+    // --- UPDATED LOGIC (Row 28 Fix) ---
+    //  (Sales & Revenue )
     prisma.order.findMany({
-      where: { product: { userId: userId } },
+      where: { 
+        product: { userId: userId },
+        status: OrderStatus.COMPLETED,   
+        paymentStatus: PaymentStatus.COMPLETED
+      },
       select: { totalPrice: true }
     }),
+    // ----------------------------------
+
     prisma.product.aggregate({
       where: { userId: userId },
       _count: { id: true }, // Total count for Global summary
@@ -1120,7 +1000,6 @@ const getMyProductsFromDb = async (userId: string, options?: ISearchAndFilterOpt
   ]);
 
   // 3. Global Active Count (For Dashboard Tile)
-  // Logic: Product is Admin Approved AND Trainer Enabled
   const totalActiveGlobal = await prisma.product.count({
     where: {
       userId: userId,
@@ -1129,7 +1008,7 @@ const getMyProductsFromDb = async (userId: string, options?: ISearchAndFilterOpt
     }
   });
 
-  // 4. Revenue and Sales calculation
+  // 4. Revenue and Sales calculation (Now using filtered allOrders)
   const totalSales = allOrders.length;
   const totalRevenue = allOrders.reduce((sum, order) => sum + (order.totalPrice || 0), 0);
 
@@ -1173,7 +1052,6 @@ const getMyProductsFromDb = async (userId: string, options?: ISearchAndFilterOpt
       status: product.status,    // Trainer status
       isActive: product.isActive, // Admin approval status
       
-      // New fields for Frontend UI
       displayStatus,      // Clear status label
       spotsAvailable,     // "3/10" format
       isBlockedByAdmin: !product.isActive,
@@ -1205,7 +1083,6 @@ const getMyProductsFromDb = async (userId: string, options?: ISearchAndFilterOpt
     },
   };
 };
-
 
 const updateProductIntoDb = async (
   userId: string,
