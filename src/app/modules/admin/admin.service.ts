@@ -1494,92 +1494,128 @@ const updateTrainerStatusIntoDb = async (
   };
 };
 
+// const updateTrainerCertificationStatusIntoDb = async (
+//   userId: string,
+//   trainerId: string,
+//   certificationId: string,
+//   acceptance: boolean) => {
+//   //find the trainer first to ensure the certification belongs to the trainer and also to get the userId for notification
+//   const trainer = await prisma.user.findUnique({
+//     where: {
+//       id: trainerId,
+//     },
+//     include: {
+//       trainers: {
+//         select: {
+//           id: true,
+//           userId: true,
+//           specialtyId: true,
+//           portfolio: true,
+//           certifications: true,
+//           experienceYears: true,
+//           createdAt: true,
+//           updatedAt: true,
+//         },
+//       },
+//     },
+//   });
+//   if (!trainer) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'Trainer not found');
+//   }
+
+//   console.log('Trainer certifications:', trainer.trainers[0]?.certifications);
+
+//   const certification = await prisma.trainerCertification.findUnique({
+//     where: {
+//       id: certificationId,
+//     },
+//   });
+//   if (!certification) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'Certification not found');
+//   }
+
+//   const updatedCertification = await prisma.trainerCertification.update({
+//     where: {
+//       id: certificationId,
+//     },
+//     data: {
+//       acceptance: acceptance,
+//     },
+//   });
+//   if (!updatedCertification) {
+//     throw new AppError(
+//       httpStatus.BAD_REQUEST,
+//       'Failed to update trainer certification status',
+//     );
+//   }
+
+//   // if any certification is accepted then mark the trainer user as verified, otherwise unverify
+//   const trainerCertifications = await prisma.trainerCertification.findMany({
+//     where: {
+//       trainerId: trainerId,
+//     },
+//   });
+//   const hasAcceptedCertification = trainerCertifications.some(
+//     cert => cert.acceptance === true,
+//   );
+
+//   console.log('hasAcceptedCertification:', hasAcceptedCertification);
+//   await prisma.trainer.update({
+//     where: {
+//       userId: trainerId,
+//     },
+//     data: {
+//       verifiedBadge: hasAcceptedCertification,
+//     },
+//   });
+//   await prisma.trainerCertification.update({
+//     where: {
+//       id: certificationId,
+//     },
+//     data: {
+//       userId: userId,
+//     },
+//   });
+
+//   return updatedCertification;
+// };
+// admin.service.ts -> updateTrainerCertificationStatusIntoDb আপডেট করুন
+
 const updateTrainerCertificationStatusIntoDb = async (
   userId: string,
   trainerId: string,
   certificationId: string,
-  acceptance: boolean) => {
-  //find the trainer first to ensure the certification belongs to the trainer and also to get the userId for notification
-  const trainer = await prisma.user.findUnique({
-    where: {
-      id: trainerId,
-    },
-    include: {
-      trainers: {
-        select: {
-          id: true,
-          userId: true,
-          specialtyId: true,
-          portfolio: true,
-          certifications: true,
-          experienceYears: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-      },
-    },
-  });
-  if (!trainer) {
-    throw new AppError(httpStatus.NOT_FOUND, 'Trainer not found');
-  }
-
-  console.log('Trainer certifications:', trainer.trainers[0]?.certifications);
-
-  const certification = await prisma.trainerCertification.findUnique({
-    where: {
-      id: certificationId,
-    },
-  });
-  if (!certification) {
-    throw new AppError(httpStatus.NOT_FOUND, 'Certification not found');
-  }
-
+  acceptance: boolean
+) => {
+ 
   const updatedCertification = await prisma.trainerCertification.update({
-    where: {
-      id: certificationId,
-    },
-    data: {
-      acceptance: acceptance,
+    where: { id: certificationId },
+    data: { 
+        acceptance: acceptance,
+        userId: userId 
     },
   });
-  if (!updatedCertification) {
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      'Failed to update trainer certification status',
-    );
-  }
 
-  // if any certification is accepted then mark the trainer user as verified, otherwise unverify
+
   const trainerCertifications = await prisma.trainerCertification.findMany({
-    where: {
-      trainerId: trainerId,
-    },
+    where: { trainerId: trainerId },
   });
+  
   const hasAcceptedCertification = trainerCertifications.some(
     cert => cert.acceptance === true,
   );
 
-  console.log('hasAcceptedCertification:', hasAcceptedCertification);
+  
   await prisma.trainer.update({
-    where: {
-      userId: trainerId,
-    },
-    data: {
+    where: { userId: trainerId },
+    data: { 
       verifiedBadge: hasAcceptedCertification,
-    },
-  });
-  await prisma.trainerCertification.update({
-    where: {
-      id: certificationId,
-    },
-    data: {
-      userId: userId,
+      certificationVerified: hasAcceptedCertification 
     },
   });
 
   return updatedCertification;
 };
-
 const getATrainerFromDb = async (userId: string, trainerId: string) => {
   const result = await prisma.user.findUnique({
     where: {
