@@ -1356,6 +1356,7 @@ const getAllProductsFromDb = async (
       productStatus: product.status,
       description: product.description,
       durationWeeks: product.durationWeeks,
+      status: product.status,
       bulletPoints: product.bulletPoints,
       totalPurchased: product.totalPurchased,
       views: product.views,
