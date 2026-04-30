@@ -1237,6 +1237,7 @@ const getAllProductsFromDb = async (
     ...(options.isActive !== undefined && {
       isActive: options.isActive === 'true' || options.isActive === true,
     }),
+     ...(options.status && { status: options.status }), 
   };
   const filterQuery = buildFilterQuery(filterFields);
 

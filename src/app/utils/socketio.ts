@@ -153,111 +153,168 @@ const notification = await notificationService.sendNotification(
       }
     });
 
-    socket.on('fetchChats', async payload => {
-      try {
-        if (!payload || !payload.receiverId) {
-          socket.emit('error', { message: 'Receiver ID is required' });
-          return;
-        }
+    // socket.on('fetchChats', async payload => {
+    //   try {
+    //     if (!payload || !payload.receiverId) {
+    //       socket.emit('error', { message: 'Receiver ID is required' });
+    //       return;
+    //     }
 
-        // Check sender subscription if trainer
-        if (user.role === UserRoleEnum.TRAINER) {
-          if (!user.isSubscribed || user.subscriptionEnd < new Date()) {
-            socket.emit('error', {
-              message: 'Active subscription required to view messages.',
-            });
-            return;
-          }
-        }
+    //     // Check sender subscription if trainer
+    //     if (user.role === UserRoleEnum.TRAINER) {
+    //       if (!user.isSubscribed || user.subscriptionEnd < new Date()) {
+    //         socket.emit('error', {
+    //           message: 'Active subscription required to view messages.',
+    //         });
+    //         return;
+    //       }
+    //     }
 
-        const receiver = await prisma.user.findUnique({
-          where: { id: payload.receiverId },
-          select: {
-            id: true,
-            fullName: true,
-            image: true,
-            role: true,
-            isSubscribed: true,
-            subscriptionEnd: true,
-          },
-        });
+    //     const receiver = await prisma.user.findUnique({
+    //       where: { id: payload.receiverId },
+    //       select: {
+    //         id: true,
+    //         fullName: true,
+    //         image: true,
+    //         role: true,
+    //         isSubscribed: true,
+    //         subscriptionEnd: true,
+    //       },
+    //     });
 
-        if (!receiver) {
-          socket.emit('error', { message: 'Receiver not found' });
-          return;
-        }
+    //     if (!receiver) {
+    //       socket.emit('error', { message: 'Receiver not found' });
+    //       return;
+    //     }
 
-        // Check receiver subscription if trainer
-        if (receiver.role === UserRoleEnum.TRAINER) {
-          if (!receiver.isSubscribed || !receiver.subscriptionEnd || receiver.subscriptionEnd < new Date()) {
-            socket.emit('error', {
-              message: 'This trainer does not have an active subscription.',
-            });
-            return;
-          }
-        }
+    //     // Check receiver subscription if trainer
+    //     if (receiver.role === UserRoleEnum.TRAINER) {
+    //       if (!receiver.isSubscribed || !receiver.subscriptionEnd || receiver.subscriptionEnd < new Date()) {
+    //         socket.emit('error', {
+    //           message: 'This trainer does not have an active subscription.',
+    //         });
+    //         return;
+    //       }
+    //     }
 
-        const room = await prisma.room.findFirst({
-          where: {
-            OR: [
-              { senderId: id, receiverId: payload.receiverId },
-              { senderId: payload.receiverId, receiverId: id },
-            ],
-          },
-        });
+    //     const room = await prisma.room.findFirst({
+    //       where: {
+    //         OR: [
+    //           { senderId: id, receiverId: payload.receiverId },
+    //           { senderId: payload.receiverId, receiverId: id },
+    //         ],
+    //       },
+    //     });
 
-        if (!room) {
-          socket.emit('noRoomFound', { message: 'No conversation found' });
-          return;
-        }
+    //     if (!room) {
+    //       socket.emit('noRoomFound', { message: 'No conversation found' });
+    //       return;
+    //     }
 
-        // Mark messages as read
-        await prisma.chat.updateMany({
-          where: {
-            roomId: room.id,
-            receiverId: id,
-            isRead: false,
-          },
-          data: {
-            isRead: true,
-          },
-        });
+    //     // Mark messages as read
+    //     await prisma.chat.updateMany({
+    //       where: {
+    //         roomId: room.id,
+    //         receiverId: id,
+    //         isRead: false,
+    //       },
+    //       data: {
+    //         isRead: true,
+    //       },
+    //     });
 
-        const chats = await prisma.chat.findMany({
-          where: {
-            roomId: room.id,
-          },
-          orderBy: {
-            createdAt: 'asc',
-          },
-        });
+    //     const chats = await prisma.chat.findMany({
+    //       where: {
+    //         roomId: room.id,
+    //       },
+    //       orderBy: {
+    //         createdAt: 'asc',
+    //       },
+    //     });
 
-        socket.emit('chats', {
-          chats,
-          receiver: {
-            id: receiver.id,
-            name: receiver.fullName,
-            image: receiver.image,
-          },
-        });
+    //     socket.emit('chats', {
+    //       chats,
+    //       receiver: {
+    //         id: receiver.id,
+    //         name: receiver.fullName,
+    //         image: receiver.image,
+    //       },
+    //     });
 
-        // Join room
-        const roomName = [id, payload.receiverId].sort().join('-');
-        socket.join(roomName);
-        const receiverSocket = userSockets.get(payload.receiverId);
-        if (receiverSocket) {
-          receiverSocket.join(roomName);
-        }
+    //     // Join room
+    //     const roomName = [id, payload.receiverId].sort().join('-');
+    //     socket.join(roomName);
+    //     const receiverSocket = userSockets.get(payload.receiverId);
+    //     if (receiverSocket) {
+    //       receiverSocket.join(roomName);
+    //     }
 
-        // Update message lists
-        await emitMessageList(id);
+    //     // Update message lists
+    //     await emitMessageList(id);
 
-      } catch (error) {
-        console.error('Error fetching chats:', error);
-        socket.emit('error', { message: 'Failed to fetch chats' });
-      }
+    //   } catch (error) {
+    //     console.error('Error fetching chats:', error);
+    //     socket.emit('error', { message: 'Failed to fetch chats' });
+    //   }
+    // });
+// socketio.ts এর fetchChats সেকশনটি এভাবে আপডেট করুন:
+
+socket.on('fetchChats', async payload => {
+  try {
+    if (!payload || !payload.receiverId) {
+      socket.emit('error', { message: 'Receiver ID is required' });
+      return;
+    }
+
+
+    let room = await prisma.room.findFirst({
+      where: {
+        OR: [
+          { senderId: id, receiverId: payload.receiverId },
+          { senderId: payload.receiverId, receiverId: id },
+        ],
+      },
     });
 
+    if (!room) {
+    
+      room = await prisma.room.create({
+        data: {
+          senderId: id,
+          receiverId: payload.receiverId,
+        },
+      });
+      console.log(`✅ Room initialized between ${id} and ${payload.receiverId}`);
+    }
+
+  
+    await prisma.chat.updateMany({
+      where: { roomId: room.id, receiverId: id, isRead: false },
+      data: { isRead: true },
+    });
+
+    const chats = await prisma.chat.findMany({
+      where: { roomId: room.id },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const receiver = await prisma.user.findUnique({
+      where: { id: payload.receiverId },
+      select: { id: true, fullName: true, image: true, role: true }
+    });
+
+    socket.emit('chats', {
+      chats,
+      receiver: { id: receiver?.id, name: receiver?.fullName, image: receiver?.image },
+    });
+
+    const roomName = [id, payload.receiverId].sort().join('-');
+    socket.join(roomName);
+
+  } catch (error) {
+    console.error('Error fetching/initializing chats:', error);
+  }
+});
     socket.on('messageList', async () => {
       await emitMessageList(id);
     });
