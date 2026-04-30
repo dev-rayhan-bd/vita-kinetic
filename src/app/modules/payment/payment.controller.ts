@@ -514,14 +514,11 @@ case 'checkout.session.completed': {
   if (!userId) break;
 
   try {
-    // =================================================================
-    // লজিক ১: ট্রেইনার প্ল্যাটফর্ম সাবস্ক্রিপশন (Michael's Issues Fix)
-    // =================================================================
+
     if (subscriptionOfferId) {
       console.log('🚀 Triggering Trainer Plan Activation for:', userId);
       
-      // এই ফাংশনটি কল করলে ডাটাবেসে UserSubscription রেকর্ড তৈরি হবে 
-      // এবং ট্রেইনারের জন্য অটোমেটিক রেফারেল কোড জেনারেট হবে
+    
       await userSubscriptionService.createUserSubscriptionFromWebhook(
         userId,
         subscriptionOfferId,
@@ -532,9 +529,7 @@ case 'checkout.session.completed': {
       console.log('✅ Trainer profile and referral code generated successfully.');
     }
 
-    // =================================================================
-    // লজিক ২: প্রোডাক্ট পারচেস (Scenario A - আপনার আগের কোড)
-    // =================================================================
+    
     if (productId) {
       const order = await prisma.order.findFirst({
         where: { userId, productId, paymentStatus: PaymentStatus.PENDING },
@@ -579,7 +574,7 @@ case 'checkout.session.completed': {
           })
         ]);
 
-        // সাবস্ক্রিপশন প্রোডাক্ট হলে অটো-ক্যান্সেল শিডিউল করা
+       
         if (session.mode === 'subscription' && session.subscription) {
           const cancelAtTimestamp = Math.floor((new Date().getTime() + (order.durationWeeks * 7 * 24 * 60 * 60 * 1000)) / 1000);
           await stripe.subscriptions.update(session.subscription as string, { cancel_at: cancelAtTimestamp });

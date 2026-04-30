@@ -693,6 +693,10 @@ const getUserSubscriptionListFromDb = async (
             },
           },
         },
+        subscriptionAdminOverrides: {
+        orderBy: { createdAt: 'desc' },
+        take: 1 
+      }
       },
     }),
     prisma.userSubscription.count({
