@@ -33,7 +33,7 @@ const updateSchema = z.object({
   body: z.object({
     productName: z.string().optional(),
     durationWeeks: z.union([z.string(), z.number()]).pipe(z.coerce.number().min(1, 'Duration weeks must be at least 1')).optional(),
-    hoursPerWeek: z.union([z.string(), z.number()]).pipe(z.coerce.number().min(1, 'Hours per week must be at least 1')).optional(),
+    hoursPerWeek: z.union([z.string(), z.number()]).pipe(z.coerce.number().min(0, 'Hours per week must be at least 0')).optional(),
     capacity: z.union([z.string(), z.number()]).pipe(z.coerce.number().min(1, 'Capacity must be at least 1')).optional(),
     price: z.union([z.string(), z.number()]).pipe(z.coerce.number().min(0, 'Price must be at least 0')).optional(),
     invoiceFrequency: z.enum(['ONE_TIME', 'WEEKLY', 'MONTHLY', 'ANNUALLY']).optional(),
