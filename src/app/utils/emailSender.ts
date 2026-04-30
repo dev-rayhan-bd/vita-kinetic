@@ -14,12 +14,24 @@ const emailSender = async (subject: string, email: string, html: string) => {
       rejectUnauthorized: false,
     },
   });
+ const logoUrl = "https://i.ibb.co.com/Kpm451ky/logo.png"; 
+
+ 
+ const brandedHtml = html.replace(
+    '</table>', 
+    `<tr>
+      <td style="padding: 10px 20px; text-align: center;">
+        <img src="${logoUrl}" alt="VitaKinetic Logo" style="width: 120px; height: auto; display: inline-block; margin: 10px auto;">
+      </td>
+    </tr>
+    </table>`
+  );
 
   const info = await transporter.sendMail({
     from: '"VitaKinetic" <no-reply@vitakinetic.com>',
     to: email,
     subject: `${subject}`,
-    html,
+    html: brandedHtml,
   });
 
   //  console.log("Message sent: %s", info.messageId);

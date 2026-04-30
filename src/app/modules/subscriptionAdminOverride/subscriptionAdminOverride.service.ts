@@ -291,9 +291,70 @@ const markTrainerAsNotifiedFromDb = async (
   return updated;
 };
 
+
+
+const setManualPriceOverride = async (
+  adminId: string,
+  userSubscriptionId: string,
+  data: { overridePrice: number; note?: string }
+) => {
+
+  const subscription = await prisma.userSubscription.findUnique({
+    where: { id: userSubscriptionId },
+    include: { subscriptionOffer: true, user: true }
+  });
+
+  if (!subscription || !subscription.stripeSubscriptionId) {
+    throw new AppError(httpStatus.NOT_FOUND, "Active Stripe subscription not found");
+  }
+
+  const currentPrice = subscription.subscriptionOffer?.price || 0;
+  const discountAmount = currentPrice - data.overridePrice;
+
+  if (discountAmount <= 0) {
+    throw new AppError(httpStatus.BAD_REQUEST, "Override price must be lower than current price to apply discount");
+  }
+
+  const coupon = await stripe.coupons.create({
+    amount_off: Math.round(discountAmount * 100), // cents
+    currency: 'usd',
+    duration: 'once', 
+    name: `Admin Override for ${subscription.user.fullName}`,
+  });
+
+
+  await stripe.subscriptions.update(subscription.stripeSubscriptionId, {
+   discounts: [
+    {
+      coupon: coupon.id,
+    },
+  ],
+  });
+
+
+  const overrideRecord = await prisma.subscriptionAdminOverride.create({
+    data: {
+      userId: subscription.userId,
+      userSubscriptionId: subscription.id,
+      previousOfferId: subscription.subscriptionOfferId!,
+      newOfferId: subscription.subscriptionOfferId!, 
+      overridePrice: data.overridePrice,
+      note: data.note || "Price manually overridden by admin",
+      approvedByAdminId: adminId,
+      effectiveFrom: subscription.endDate, 
+    },
+  });
+
+  return overrideRecord;
+};
+
+
+
+
+
 export const subscriptionAdminOverrideService = {
   changeTrainerSubscriptionPlanInDb,
   getSubscriptionAdminOverridesFromDb,
   getTrainerOverrideHistoryFromDb,
-  markTrainerAsNotifiedFromDb,
+  markTrainerAsNotifiedFromDb,setManualPriceOverride
 };

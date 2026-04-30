@@ -36,5 +36,9 @@ router.patch(
   validateRequest(subscriptionAdminOverrideValidation.markAsNotifiedValidation),
   subscriptionAdminOverrideController.markTrainerAsNotified,
 );
-
+router.patch(
+  '/override-price/:subscriptionId',
+  auth(UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN),
+  subscriptionAdminOverrideController.overridePrice
+);
 export default router;

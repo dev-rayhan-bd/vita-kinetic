@@ -92,10 +92,30 @@ const markTrainerAsNotified = catchAsync(
     });
   },
 );
+const overridePrice = catchAsync(async (req: Request, res: Response) => {
+  const adminId = req.user.id; // auth middleware থেকে পাওয়া
+  const { subscriptionId } = req.params;
+  const { overridePrice, note } = req.body;
+
+  const result = await subscriptionAdminOverrideService.setManualPriceOverride(
+    adminId,
+    subscriptionId,
+    { overridePrice, note }
+  );
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Price override applied successfully for the next billing cycle',
+    data: result,
+  });
+});
+
 
 export const subscriptionAdminOverrideController = {
   changeTrainerSubscriptionPlan,
   getAdminOverrides,
   getTrainerOverrideHistory,
   markTrainerAsNotified,
+  overridePrice,
 };

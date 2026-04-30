@@ -1863,6 +1863,28 @@ const createCustomerPortalSession = async (userId: string) => {
 };
 
 
+const sendRewardToReferrer = async (referralId: string) => {
+  const referral = await prisma.referral.findUnique({
+    where: { id: referralId },
+    include: { user: { select: { stripeAccountId: true } } }
+  });
+
+  const rewardSetting = await prisma.referralRewardSettings.findFirst();
+
+  if (referral && referral.user.stripeAccountId && rewardSetting) {
+    try {
+      await stripe.transfers.create({
+        amount: Math.round(rewardSetting.rewardAmount * 100), 
+        currency: 'usd',
+        destination: referral.user.stripeAccountId,
+        description: "Referral reward for successful sign-up",
+      });
+      console.log(`✅ Reward sent to Referrer: ${referral.userId}`);
+    } catch (error) {
+      console.error("❌ Failed to transfer reward:", error);
+    }
+  }
+};
 
 
 
@@ -1878,5 +1900,5 @@ export const userSubscriptionService = {
   deleteUserSubscriptionItemFromDb,
   deleteCustomerSubscriptionItemFromDb,
   createUserSubscriptionFromWebhook,
-  createCustomerPortalSession,
+  createCustomerPortalSession,sendRewardToReferrer
 };
