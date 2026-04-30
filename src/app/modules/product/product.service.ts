@@ -340,18 +340,40 @@ const getProductListFromDb = async (options?: ISearchAndFilterOptions) => {
   if (options?.invoiceFrequency) whereClause.invoiceFrequency = options.invoiceFrequency;
   if (options?.durationWeeks !== undefined) whereClause.durationWeeks = parseInt(String(options.durationWeeks));
   if (options?.status) whereClause.status = options.status;
-  // if (options?.serviceName) {
-  //   whereClause.user = { trainers: { some: { trainerServiceTypes: { some: { serviceType: { serviceName: options.serviceName } } } } } };
-  // }
-  if (options?.serviceName) {
-  whereClause.serviceTypes = {
-    some: {
+
+//   if (options?.serviceName) {
+//   whereClause.serviceTypes = {
+//     some: {
+//       serviceName: {
+//         contains: options.serviceName,
+//         mode: 'insensitive'
+//       }
+//     }
+//   };
+// }
+// product.service.ts এর ভেতর getProductListFromDb ফাংশনে এটি আপডেট করুন
+
+if (options?.serviceName) {
+  
+  const serviceType = await prisma.serviceTypes.findFirst({
+    where: {
       serviceName: {
         contains: options.serviceName,
-        mode: 'insensitive'
+        mode: 'insensitive' as const
       }
-    }
-  };
+    },
+    select: { id: true }
+  });
+
+  if (serviceType) {
+   
+    whereClause.serviceTypeIds = {
+      has: serviceType.id
+    };
+  } else {
+   
+    whereClause.serviceTypeIds = { has: "non-existent-id" };
+  }
 }
   if (options?.trainerId) whereClause.userId = options.trainerId;
   if (options?.trainerName) {
