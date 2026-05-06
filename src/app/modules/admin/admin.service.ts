@@ -386,19 +386,24 @@ const earningWhere: any = {
     orderBy: { createdAt: 'asc' },
   });
 
-  const totalEarnings = await prisma.payment.aggregate({
-    _sum: {
-      paymentAmount: true,
-    },
-    where: {
-      status: PaymentStatus.COMPLETED,
-      stripeSubscriptionId: { not: null },
-      ...(targetEarningsYear
-        ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
-        : {}),
-    },
-  });
-
+  // const totalEarnings = await prisma.payment.aggregate({
+  //   _sum: {
+  //     paymentAmount: true,
+  //   },
+  //   where: {
+  //     status: PaymentStatus.COMPLETED,
+  //     stripeSubscriptionId: { not: null },
+  //     ...(targetEarningsYear
+  //       ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
+  //       : {}),
+  //   },
+  // });
+const totalEarnings = await prisma.payment.aggregate({
+  _sum: {
+    paymentAmount: true,
+  },
+  where: earningWhere, 
+});
   // 4. Recent Users and Monthly Growth Chart logic
   const recentUsers = await prisma.user.findMany({
     where: {
@@ -506,14 +511,25 @@ const earningWhere: any = {
   });
 
   // 5. Total visitors
-  const totalVisitors = await prisma.websiteVisitor.count({
-    where: {
-      ...(targetUsersYear
-        ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
-        : {}),
-    },
-  });
+  // const totalVisitors = await prisma.websiteVisitor.count({
+  //   where: {
+  //     ...(targetUsersYear
+  //       ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
+  //       : {}),
+  //   },
+  // });
 
+const visitorsData = await prisma.websiteVisitor.groupBy({
+  by: ['ipAddress'],
+  where: {
+    isBot: false,
+    ...(targetUsersYear
+      ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
+      : {}),
+  },
+});
+
+const totalVisitorsCount = visitorsData.length; 
   // 6. Return everything merged
   return {
     totalUsers,
@@ -525,7 +541,7 @@ const earningWhere: any = {
       nonPurchasable: totalNonPurchasable,
       message: `${totalPurchasable} live products vs ${totalNonPurchasable} restricted/inactive`,
     },
-    totalVisitors,
+    totalVisitors: totalVisitorsCount,
     totalEarnings: totalEarnings._sum.paymentAmount || 0,
     earningGrowth: monthsEarnings.map(m => ({
       label: m.label,
