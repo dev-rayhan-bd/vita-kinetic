@@ -1748,7 +1748,6 @@ const updateTrainerStatusIntoDb = async (
 //   return updatedCertification;
 // };
 
-
 const updateTrainerCertificationStatusIntoDb = async (
   userId: string, 
   trainerId: string,
