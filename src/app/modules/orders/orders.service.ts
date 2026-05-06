@@ -599,7 +599,30 @@ const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAn
   const whereConditions: any = {
     trainerId,
   };
+if (options?.serviceName) {
 
+  const serviceTypeRecord = await prisma.serviceTypes.findFirst({
+    where: {
+      serviceName: {
+        contains: options.serviceName,
+        mode: 'insensitive' as const
+      }
+    },
+    select: { id: true }
+  });
+
+  if (serviceTypeRecord) {
+
+    whereConditions.product = {
+      serviceTypeIds: {
+        has: serviceTypeRecord.id
+      }
+    };
+  } else {
+
+    whereConditions.id = { in: [] }; 
+  }
+}
   if (options?.productName) {
     whereConditions.product = {
       productName: { contains: options.productName, mode: 'insensitive' },

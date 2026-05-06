@@ -246,6 +246,15 @@ const toggleProductVisibility = catchAsync(async (req, res) => {
     data: result,
   });
 });
+const getUniqueCertOrgs = catchAsync(async (req, res) => {
+  const result = await adminService.getAllUniqueCertOrgsFromDb();
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Unique certification organizations retrieved',
+    data: result,
+  });
+});
 export const adminController = {
   toggleProductVisibility,
   getDashboardStats,
@@ -266,4 +275,5 @@ export const adminController = {
   updateUserStatus,
   updatePostStatus,
   deleteAdmin,
+  getUniqueCertOrgs
 };
