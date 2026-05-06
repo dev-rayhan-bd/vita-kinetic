@@ -317,22 +317,36 @@ const getDashboardStatsFromDb = async (
     },
   });
 
-  const totalTrainers = await prisma.user.count({
-    where: {
-      role: UserRoleEnum.TRAINER,
-      status: UserStatus.ACTIVE,
-      isVerified: true,
-      isProfileComplete: true,
-      ...(targetUsersYear
-        ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
-        : {
-            createdAt: {
-              gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-            },
-          }),
-    },
-  });
+  // const totalTrainers = await prisma.user.count({
+  //   where: {
+  //     role: UserRoleEnum.TRAINER,
+  //     status: UserStatus.ACTIVE,
+  //     isVerified: true,
+  //      isDeleted: false,
+  //     isProfileComplete: true,
+  //     ...(targetUsersYear
+  //       ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
+  //       : {
+  //           createdAt: {
+  //             gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
+  //           },
+  //         }),
+  //   },
+  // });
 
+const totalTrainers = await prisma.user.count({
+  where: {
+    role: UserRoleEnum.TRAINER,
+    status: UserStatus.ACTIVE,
+    isVerified: true,
+    isDeleted: false,
+    isProfileComplete: true,
+ 
+    ...(targetUsersYear && {
+      createdAt: { gte: usersYearStart, lte: usersYearEnd }
+    }),
+  },
+});
   // 2. Updated Product Stats (Michael's Requirement - April 8th)
   
   // A. Total Products in the system (Global)
@@ -1042,12 +1056,19 @@ const getAllTrainersFromDb = async (
       }
     : {};
 
-  const filterQuery: Record<string, any> = {
-    role: UserRoleEnum.TRAINER,
-    isVerified: true,
-    isProfileComplete: options.isProfileComplete === 'false' ? false : true,
-  };
+  // const filterQuery: Record<string, any> = {
+  //   role: UserRoleEnum.TRAINER,
+  //   isVerified: true,
+  //   isProfileComplete: options.isProfileComplete === 'false' ? false : true,
+  // };
 
+const filterQuery: Record<string, any> = {
+  role: UserRoleEnum.TRAINER,
+  isVerified: true,
+  status: UserStatus.ACTIVE, 
+  isDeleted: false,         
+  isProfileComplete: options.isProfileComplete === 'false' ? false : true,
+};
   //  (FREE/PAID)
   if (options.subscriptionPlan && options.subscriptionPlan !== 'ALL') {
     filterQuery.isSubscribed = options.subscriptionPlan === 'PAID';
