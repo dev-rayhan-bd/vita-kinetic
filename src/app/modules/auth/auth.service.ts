@@ -45,6 +45,15 @@ const loginUserFromDB = async (payload: {
     );
   }
 
+  
+if (user.role === UserRoleEnum.TRAINER) {
+
+  if (user.status === UserStatus.BLOCKED) {
+     throw new AppError(httpStatus.FORBIDDEN, 'Your account is blocked.');
+  }
+}
+
+
   if (user.status === UserStatus.BLOCKED) {
     throw new AppError(
       httpStatus.FORBIDDEN,
@@ -53,14 +62,14 @@ const loginUserFromDB = async (payload: {
   }
 
   // 4️⃣ Trainer validation
-  if (user.role === UserRoleEnum.TRAINER) {
-    if (!user.isProfileComplete || !user.trainers) {
-      throw new AppError(
-        httpStatus.FORBIDDEN,
-        'Trainer profile incomplete. Please complete your profile.',
-      );
-    }
-  }
+  // if (user.role === UserRoleEnum.TRAINER) {
+  //   if (!user.isProfileComplete || !user.trainers) {
+  //     throw new AppError(
+  //       httpStatus.FORBIDDEN,
+  //       'Trainer profile incomplete. Please complete your profile.',
+  //     );
+  //   }
+  // }
 
   // 5️⃣ Mark user as logged in (only if needed)
   if (!user.isLoggedIn) {
