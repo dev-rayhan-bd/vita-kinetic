@@ -357,18 +357,26 @@ const getDashboardStatsFromDb = async (
   });
 
   // 3. Earning Growth and Total Earnings logic
-  const earningWhere: any = {
-    status: PaymentStatus.COMPLETED,
-    stripeSubscriptionId: { not: null },
-    ...(targetEarningsYear
-      ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
-      : {
-          createdAt: {
-            gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-          },
-        }),
-  };
+  // const earningWhere: any = {
+  //   status: PaymentStatus.COMPLETED,
+  //   stripeSubscriptionId: { not: null },
+  //   ...(targetEarningsYear
+  //     ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
+  //     : {
+  //         createdAt: {
+  //           gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
+  //         },
+  //       }),
+  // };
+const earningWhere: any = {
+  status: PaymentStatus.COMPLETED,
 
+  productId: null, 
+  stripeSubscriptionId: { not: null },
+  ...(targetEarningsYear
+    ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
+    : {}),
+};
   const earningGrowth = await prisma.payment.groupBy({
     by: ['createdAt'],
     _sum: {
