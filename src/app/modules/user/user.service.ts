@@ -623,7 +623,10 @@ if (payload.trainerSpecialty) {
         }
       }
     }
-
+ await tx.user.update({
+      where: { id: userId },
+      data: { isProfileComplete: true },
+    })
 
     return await tx.trainer.findUnique({
       where: { userId },
