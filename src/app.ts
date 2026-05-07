@@ -13,7 +13,7 @@ import { paymentController } from './app/modules/payment/payment.controller';
 // import { doubleCsrf } from 'csrf-csrf';
 
 const app: Application = express();
-
+app.set('trust proxy', true);
 // Rate limiting configuration
 const authLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, 
