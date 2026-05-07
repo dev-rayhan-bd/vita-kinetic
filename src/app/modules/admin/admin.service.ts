@@ -774,7 +774,6 @@ const getAUsersFromDb = async (userId: string, targetUserId: string) => {
 };
 
 
-
 // const getAllTrainersFromDb = async (
 //   userId: string,
 //   options: ISearchAndFilterOptions,
@@ -786,67 +785,19 @@ const getAUsersFromDb = async (userId: string, targetUserId: string) => {
 //         OR: [
 //           { fullName: { contains: options.searchTerm, mode: 'insensitive' as const } },
 //           { email: { contains: options.searchTerm, mode: 'insensitive' as const } },
-//           {
-//             trainers: {
-//               some: {
-//                 OR: [
-//                   {
-//                     trainerSpecialties: {
-//                       some: {
-//                         specialty: {
-//                           specialtyName: { contains: options.searchTerm, mode: 'insensitive' as const },
-//                         },
-//                       },
-//                     },
-//                   },
-//                   {
-//                     trainerServiceTypes: {
-//                       some: {
-//                         serviceType: {
-//                           serviceName: { contains: options.searchTerm, mode: 'insensitive' as const },
-//                         },
-//                       },
-//                     },
-//                   },
-//                 ],
-//               },
-//             },
-//           },
 //         ],
 //       }
 //     : {};
 
-//   const filterQuery: Record<string, any> = {
+//   const filterQuery: any = {
 //     role: UserRoleEnum.TRAINER,
 //     isVerified: true,
-//     status: { in: [UserStatus.ACTIVE, UserStatus.BLOCKED] }, 
-//     isDeleted: false,         
-//     isProfileComplete: options.isProfileComplete === 'false' ? false : true,
+//     isDeleted: false,
 //   };
 
-//   // (FREE/PAID)
-//   if (options.subscriptionPlan && options.subscriptionPlan !== 'ALL') {
-//     filterQuery.isSubscribed = options.subscriptionPlan === 'PAID';
-//   }
 
-//   // Living Certs Filter
-//   if (options.certification) {
-//     filterQuery.trainers = {
-//       some: {
-//         certifications: {
-//           some: {
-//             orgName: { contains: options.certification, mode: 'insensitive' as const },
-//           },
-//         },
-//       },
-//     };
-//   }
-
-//   const allTrainers = await prisma.user.findMany({
-//     where: {
-//       ...filterQuery,
-//       ...searchQuery,
-//     },
+//   const allUsers = await prisma.user.findMany({
+//     where: { ...filterQuery, ...searchQuery },
 //     include: {
 //       trainers: {
 //         include: {
@@ -856,70 +807,48 @@ const getAUsersFromDb = async (userId: string, targetUserId: string) => {
 //         },
 //       },
 //       orders: {
-//         where: {
-//           paymentStatus: PaymentStatus.COMPLETED,
-//           status: OrderStatus.COMPLETED,
-//         },
+//         where: { paymentStatus: PaymentStatus.COMPLETED, status: OrderStatus.COMPLETED },
 //         select: { totalPrice: true },
 //       },
 //     },
+//     orderBy: { [sortBy]: sortOrder },
+//     skip,
+//     take: Number(limit),
 //   });
 
-//   let formattedData = allTrainers.flatMap(user =>
-//     user.trainers.map(trainer => {
-//       const totalRevenue = user.orders.reduce((sum, order) => sum + (order.totalPrice || 0), 0);
-//       return {
-//         id: trainer.id,
-//         userId: user.id,
-//         fullName: user.fullName,
-//         email: user.email,
-//         phoneNumber: user.phoneNumber,
-//         address: user.address,
-//         status: user.status,
-//         isProfileComplete: user.isProfileComplete,
-//         specialtyId: trainer.specialtyId,
-//         portfolio: trainer.portfolio,
-//         certifications: trainer.certifications,
-//         verifiedBadge: trainer.verifiedBadge,
-//         experienceYears: trainer.experienceYears,
-//         viewCount: trainer.views,
-//         specialty: trainer.trainerSpecialties.map(ts => ts.specialty),
-//         serviceTypes: trainer.trainerServiceTypes.map(tst => tst.serviceType),
-//         subscription: {
-//           isSubscribed: user.isSubscribed,
-//           plan: user.isSubscribed ? user.subscriptionPlan : 'FREE',
-//           subscriptionEnd: user.subscriptionEnd,
-//         },
-//         totalRevenue: totalRevenue, 
-//         createdAt: trainer.createdAt,
-//       };
-//     }),
-//   );
+//   const total = await prisma.user.count({ where: { ...filterQuery, ...searchQuery } });
 
-//   // Global sorting
-//   formattedData.sort((a: any, b: any) => {
-//     let valueA = a[sortBy] ?? 0;
-//     let valueB = b[sortBy] ?? 0;
-
-//     if (valueA instanceof Date) valueA = valueA.getTime();
-//     if (valueB instanceof Date) valueB = valueB.getTime();
-
-//     if (sortOrder === 'asc') {
-//       return valueA > valueB ? 1 : -1;
-//     } else {
-//       return valueA < valueB ? 1 : -1;
-//     }
+//   const formattedData = allUsers.map(user => {
+//     const trainer = user.trainers[0]; 
+//     const totalRevenue = user.orders.reduce((sum, order) => sum + (order.totalPrice || 0), 0);
+    
+//     return {
+//       id: trainer?.id || user.id,
+//       userId: user.id,
+//       fullName: user.fullName,
+//       email: user.email,
+//       phoneNumber: user.phoneNumber,
+//       address: user.address,
+//       status: user.status,
+//       isProfileComplete: user.isProfileComplete,
+//       experienceYears: trainer?.experienceYears || 0,
+//       viewCount: trainer?.views || 0,
+//       verifiedBadge: trainer?.verifiedBadge || false,
+//       specialty: trainer?.trainerSpecialties?.map(ts => ts.specialty) || [],
+//       serviceTypes: trainer?.trainerServiceTypes?.map(tst => tst.serviceType) || [],
+//       certifications: trainer?.certifications || [],
+//       subscription: {
+//         isSubscribed: user.isSubscribed,
+//         plan: user.isSubscribed ? user.subscriptionPlan : 'FREE',
+//         subscriptionEnd: user.subscriptionEnd,
+//       },
+//       totalRevenue: totalRevenue,
+//       createdAt: user.createdAt,
+//     };
 //   });
 
-//   const total = formattedData.length;
-//   const result = formattedData.slice(skip, skip + Number(limit));
-
-//   return formatPaginationResponse(result, total, page, limit);
+//   return formatPaginationResponse(formattedData, total, page, limit);
 // };
-
-
-// src/app/modules/admin/admin.service.ts
-
 // src/app/modules/admin/admin.service.ts
 
 const getAllTrainersFromDb = async (
@@ -927,6 +856,7 @@ const getAllTrainersFromDb = async (
   options: ISearchAndFilterOptions,
 ) => {
   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+
 
   const searchQuery = options.searchTerm
     ? {
@@ -937,6 +867,7 @@ const getAllTrainersFromDb = async (
       }
     : {};
 
+
   const filterQuery: any = {
     role: UserRoleEnum.TRAINER,
     isVerified: true,
@@ -944,32 +875,89 @@ const getAllTrainersFromDb = async (
   };
 
 
-  const allUsers = await prisma.user.findMany({
-    where: { ...filterQuery, ...searchQuery },
-    include: {
-      trainers: {
-        include: {
-          trainerSpecialties: { include: { specialty: true } },
-          trainerServiceTypes: { include: { serviceType: true } },
-          certifications: true,
+  const trainerSubConditions: any[] = [];
+
+  if (options.certification) {
+    trainerSubConditions.push({
+      certifications: {
+        some: {
+
+          orgName: { equals: options.certification, mode: 'insensitive' as const },
         },
       },
-      orders: {
-        where: { paymentStatus: PaymentStatus.COMPLETED, status: OrderStatus.COMPLETED },
-        select: { totalPrice: true },
-      },
-    },
-    orderBy: { [sortBy]: sortOrder },
-    skip,
-    take: Number(limit),
-  });
+    });
+  }
 
-  const total = await prisma.user.count({ where: { ...filterQuery, ...searchQuery } });
+
+  if (options.certificationStatus) {
+    const status = options.certificationStatus.toLowerCase();
+    
+    if (status === 'verified') {
+      trainerSubConditions.push({
+        certifications: { some: { acceptance: true } },
+      });
+    } else if (status === 'pending') {
+      trainerSubConditions.push({
+        certifications: {
+          some: { acceptance: false },
+          none: { acceptance: true }, 
+        },
+      });
+    } else if (status === 'none') {
+      trainerSubConditions.push({
+        certifications: { none: {} },
+      });
+    }
+  }
+
+
+  if (trainerSubConditions.length > 0) {
+    filterQuery.trainers = {
+      some: {
+        AND: trainerSubConditions, 
+      },
+    };
+  }
+
+
+  if (options.subscriptionPlan && options.subscriptionPlan !== 'ALL') {
+    filterQuery.isSubscribed = options.subscriptionPlan === 'PAID';
+  }
+
+  const [allUsers, total] = await prisma.$transaction([
+    prisma.user.findMany({
+      where: { ...filterQuery, ...searchQuery },
+      include: {
+        trainers: {
+          include: {
+            trainerSpecialties: { include: { specialty: true } },
+            trainerServiceTypes: { include: { serviceType: true } },
+            certifications: true,
+          },
+        },
+        orders: {
+          where: { paymentStatus: PaymentStatus.COMPLETED, status: OrderStatus.COMPLETED },
+          select: { totalPrice: true },
+        },
+      },
+      orderBy: { [sortBy]: sortOrder },
+      skip,
+      take: Number(limit),
+    }),
+    prisma.user.count({ where: { ...filterQuery, ...searchQuery } }),
+  ]);
+
 
   const formattedData = allUsers.map(user => {
-    const trainer = user.trainers[0]; 
+    const trainer = user.trainers[0];
+    const certifications = trainer?.certifications || [];
     const totalRevenue = user.orders.reduce((sum, order) => sum + (order.totalPrice || 0), 0);
-    
+
+    let certStatus = 'None';
+    if (certifications.length > 0) {
+      certStatus = certifications.some(c => c.acceptance === true) ? 'Verified' : 'Pending';
+    }
+
     return {
       id: trainer?.id || user.id,
       userId: user.id,
@@ -982,9 +970,10 @@ const getAllTrainersFromDb = async (
       experienceYears: trainer?.experienceYears || 0,
       viewCount: trainer?.views || 0,
       verifiedBadge: trainer?.verifiedBadge || false,
+      certificationStatus: certStatus,
       specialty: trainer?.trainerSpecialties?.map(ts => ts.specialty) || [],
       serviceTypes: trainer?.trainerServiceTypes?.map(tst => tst.serviceType) || [],
-      certifications: trainer?.certifications || [],
+      certifications: certifications,
       subscription: {
         isSubscribed: user.isSubscribed,
         plan: user.isSubscribed ? user.subscriptionPlan : 'FREE',
@@ -997,7 +986,6 @@ const getAllTrainersFromDb = async (
 
   return formatPaginationResponse(formattedData, total, page, limit);
 };
-
 const getAllUniqueCertOrgsFromDb = async () => {
   const orgs = await prisma.trainerCertification.findMany({
     where: { acceptance: true }, 
@@ -1008,13 +996,6 @@ const getAllUniqueCertOrgsFromDb = async () => {
   //  ["NASM", "ACE", "ISSA"] 
   return orgs.map(o => o.orgName);
 };
-
-
-
-
-
-
-
 
 
 

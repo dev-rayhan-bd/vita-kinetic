@@ -79,7 +79,7 @@ export interface ISearchAndFilterOptions extends IPaginationOptions {
   minViews?: number | string;
   maxViews?: number | string;
   certification?: string;
-
+  certificationStatus?: string;
   // Category-related filters
   name?: string;
   // Product-related filters
