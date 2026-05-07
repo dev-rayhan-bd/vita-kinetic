@@ -655,12 +655,13 @@ const getTrainerSubscriptionPlanFromDb = async (userId: string) => {
 //   return formatPaginationResponse(formattedResult, total, Number(page), Number(limit));
 // };
 
+// src/app/modules/userSubscription/userSubscription.service.ts
+
 const getUserSubscriptionListFromDb = async (
   _userId: string,
   options: ISearchAndFilterOptions = {},
 ) => {
   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
-
 
   const whereQuery: Prisma.UserWhereInput = {
     role: UserRoleEnum.TRAINER,
@@ -668,14 +669,12 @@ const getUserSubscriptionListFromDb = async (
     isVerified: true,
   };
 
-  
   if (options.searchTerm) {
     whereQuery.OR = [
       { fullName: { contains: options.searchTerm, mode: 'insensitive' } },
       { email: { contains: options.searchTerm, mode: 'insensitive' } },
     ];
   }
-
 
   const users = await prisma.user.findMany({
     where: whereQuery,
@@ -688,8 +687,15 @@ const getUserSubscriptionListFromDb = async (
           subscriptionAdminOverrides: { orderBy: { createdAt: 'desc' }, take: 1 }
         }
       },
+      // পেমেন্ট রেকর্ড আনার সময় productId এর ফিল্টার আরও ফ্লেক্সিবল করা হলো
       payment: {
-        where: { status: 'COMPLETED', productId: null },
+        where: {
+          status: PaymentStatus.COMPLETED,
+          OR: [
+            { productId: null },
+            { productId: { isSet: false } as any }
+          ]
+        },
         orderBy: { createdAt: 'desc' },
         take: 1
       },
@@ -699,17 +705,26 @@ const getUserSubscriptionListFromDb = async (
 
   const now = new Date();
 
-
   let formattedResult = users.map(user => {
     const sub = user.userSubscriptions[0] as any;
     const latestPayment = (user as any).payment?.[0];
+    
     const basePrice = sub?.subscriptionOffer?.price || 0;
     const latestOverridePrice = sub?.subscriptionAdminOverrides?.[0]?.overridePrice;
     
-    const actualAmount = latestPayment?.paymentAmount ?? latestOverridePrice ?? basePrice;
-    const defaultOffer = { title: 'N/A', duration: 'N/A', price: 0 };
+    // 🛠️ নিখুঁত অ্যামাউন্ট লজিক (Fix for 0 values)
+    let finalAmount = 0;
+
+    if (latestPayment && latestPayment.paymentAmount > 0) {
+      // ১. যদি পেমেন্ট টেবিলে ডাটা থাকে (সর্বোচ্চ অগ্রাধিকার)
+      finalAmount = latestPayment.paymentAmount;
+    } else if (sub && sub.paymentStatus === PaymentStatus.COMPLETED) {
+      // ২. যদি পেমেন্ট টেবিলে ডাটা না থাকে কিন্তু সাবস্ক্রিপশন সাকসেসফুল থাকে (Fallback)
+      finalAmount = latestOverridePrice ?? basePrice;
+    }
 
     const state = sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive';
+    const defaultOffer = { title: 'N/A', duration: 'N/A', price: 0 };
 
     return {
       id: sub?.id || user.id,
@@ -717,10 +732,13 @@ const getUserSubscriptionListFromDb = async (
       endDate: sub?.endDate || null,
       paymentStatus: sub?.paymentStatus || 'NO_PLAN',
       subscriptionOffer: sub?.subscriptionOffer || defaultOffer,
-      amount: Number(actualAmount.toFixed(2)),
+      
+      // এখন আর ০ আসবে না যদি ইউজার সাবস্ক্রাইব করে থাকে
+      amount: Number(finalAmount.toFixed(2)), 
       originalPrice: Number(basePrice.toFixed(2)),
-      isDiscounted: actualAmount < basePrice && basePrice > 0,
-      subscriptionState: state, // active, expired, inactive
+      isDiscounted: finalAmount < basePrice && basePrice > 0,
+      
+      subscriptionState: state,
       trainerInfo: {
         id: user.id,
         name: user.fullName,
@@ -732,40 +750,24 @@ const getUserSubscriptionListFromDb = async (
     };
   });
 
-  //  (Active/Inactive/Expired)
+  // স্ট্যাটাস ফিল্টারিং
   if (options.status) {
     const filterStatus = options.status.toLowerCase();
     formattedResult = formattedResult.filter(item => item.subscriptionState === filterStatus);
   }
 
-
+  // সর্টিং লজিক
   formattedResult.sort((a: any, b: any) => {
     let valA, valB;
-
-    switch (sortBy) {
-      case 'amount':
-        valA = a.amount;
-        valB = b.amount;
-        break;
-      case 'name':
-        valA = a.trainerInfo.name.toLowerCase();
-        valB = b.trainerInfo.name.toLowerCase();
-        break;
-      case 'referrals':
-        valA = a.trainerInfo.totalReferrals;
-        valB = b.trainerInfo.totalReferrals;
-        break;
-      case 'joinedDate':
-      default:
-        valA = new Date(a.trainerInfo.joinedDate).getTime();
-        valB = new Date(b.trainerInfo.joinedDate).getTime();
-        break;
+    if (sortBy === 'amount') {
+      valA = a.amount; valB = b.amount;
+    } else if (sortBy === 'name') {
+      valA = a.trainerInfo.name.toLowerCase(); valB = b.trainerInfo.name.toLowerCase();
+    } else {
+      valA = new Date(a.trainerInfo.joinedDate).getTime(); valB = new Date(b.trainerInfo.joinedDate).getTime();
     }
-
-    if (sortOrder === 'asc') return valA > valB ? 1 : -1;
-    return valA < valB ? 1 : -1;
+    return sortOrder === 'asc' ? (valA > valB ? 1 : -1) : (valA < valB ? 1 : -1);
   });
-
 
   const total = formattedResult.length;
   const paginatedData = formattedResult.slice(skip, skip + Number(limit));
