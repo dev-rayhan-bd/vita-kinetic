@@ -2,6 +2,7 @@ import prisma from '../../utils/prisma';
 import AppError from '../../errors/AppError';
 import httpStatus from 'http-status';
 
+
 // const trackVisitorInDb = async (data: {
 //   userId?: string;
 //   ipAddress?: string;
@@ -13,6 +14,32 @@ import httpStatus from 'http-status';
 //   city?: string;
 //   isBot?: boolean;
 // }) => {
+
+//   const today = new Date();
+//   today.setHours(0, 0, 0, 0);
+
+
+//   const existingVisitor = await prisma.websiteVisitor.findFirst({
+//     where: {
+//       OR: [
+
+//         ...(data.userId ? [{ userId: data.userId }] : []),
+
+//         { ipAddress: data.ipAddress }
+//       ],
+//       createdAt: {
+//         gte: today, 
+//       },
+//     },
+//   });
+
+
+//   if (existingVisitor) {
+//     console.log(`--- Visitor already tracked for today: ${data.ipAddress} ---`);
+//     return existingVisitor;
+//   }
+
+
 //   const visitor = await prisma.websiteVisitor.create({
 //     data: {
 //       userId: data.userId || null,
@@ -27,8 +54,12 @@ import httpStatus from 'http-status';
 //     },
 //   });
 
+//   console.log(`--- New Unique Visitor Tracked: ${data.ipAddress} ---`);
 //   return visitor;
 // };
+
+// src/app/modules/visitor/visitor.service.ts
+
 const trackVisitorInDb = async (data: {
   userId?: string;
   ipAddress?: string;
@@ -36,35 +67,27 @@ const trackVisitorInDb = async (data: {
   referer?: string;
   page?: string;
   deviceType?: string;
-  country?: string;
-  city?: string;
   isBot?: boolean;
 }) => {
-
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
 
   const existingVisitor = await prisma.websiteVisitor.findFirst({
     where: {
-      OR: [
-
+      AND: [
+        { ipAddress: data.ipAddress },
+        { userAgent: data.userAgent },
+        { createdAt: { gte: today } },
         ...(data.userId ? [{ userId: data.userId }] : []),
-
-        { ipAddress: data.ipAddress }
       ],
-      createdAt: {
-        gte: today, 
-      },
     },
   });
 
-
   if (existingVisitor) {
-    console.log(`--- Visitor already tracked for today: ${data.ipAddress} ---`);
+    console.log(`--- Already tracked: ${data.ipAddress} on this device today ---`);
     return existingVisitor;
   }
-
 
   const visitor = await prisma.websiteVisitor.create({
     data: {
@@ -74,13 +97,11 @@ const trackVisitorInDb = async (data: {
       referrer: data.referer,
       page: data.page,
       deviceType: data.deviceType,
-      country: data.country,
-      city: data.city,
       isBot: data.isBot || false,
     },
   });
 
-  console.log(`--- New Unique Visitor Tracked: ${data.ipAddress} ---`);
+  console.log(`--- New Visitor Tracked! IP: ${data.ipAddress} ---`);
   return visitor;
 };
 const getVisitorStatsFromDb = async (options?: { days?: number }) => {
