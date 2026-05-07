@@ -431,310 +431,229 @@ const getTrainerSubscriptionPlanFromDb = async (userId: string) => {
   };
 };
 
+
 // const getUserSubscriptionListFromDb = async (
 //   _userId: string,
 //   options: ISearchAndFilterOptions = {},
 // ) => {
-//   const normalizedOptions = {
-//     ...options,
-//     page: options.page || 1,
-//     limit: options.limit || 10,
-//     sortBy: options.sortBy || 'createdAt',
-//     sortOrder: options.sortOrder || 'desc',
+//   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+
+//   const whereQuery: Prisma.UserWhereInput = {
+//     role: UserRoleEnum.TRAINER,
+//     isDeleted: false,
+//     isVerified: true,
 //   };
-
-//   const { page, limit, skip, sortBy, sortOrder } =
-//     calculatePagination(normalizedOptions);
-
-//   // const andConditions: Prisma.UserSubscriptionWhereInput[] = [
-//   //   // This endpoint is admin-facing list: include all users' subscription-plan records.
-//   //   { subscriptionOfferId: { isSet: true } },
-//   //   {
-//   //     OR: [{ productId: null }, { productId: { isSet: false } }],
-//   //   },
-//   // ];
-//  const andConditions: Prisma.UserSubscriptionWhereInput[] = [
-//     // This endpoint is admin-facing list: include all users' subscription-plan records.
-//     { subscriptionOfferId: { isSet: true } },
-//     {
-//       OR: [{ productId: null }, { productId: { isSet: false } }],
-//     },
-//     {
-//       user: {
-//         isDeleted: false,       
-//         isVerified: true,    
-//         isProfileComplete: true 
-//       },
-//     },
-//   ];
-//   if (options.startDate) {
-//     const parsedStartDate = new Date(options.startDate);
-//     if (!Number.isNaN(parsedStartDate.getTime())) {
-//       andConditions.push({
-//         startDate: {
-//           gte: parsedStartDate,
-//         },
-//       });
-//     }
-//   }
-
-//   if (options.endDate) {
-//     const parsedEndDate = new Date(options.endDate);
-//     if (!Number.isNaN(parsedEndDate.getTime())) {
-//       andConditions.push({
-//         endDate: {
-//           lte: parsedEndDate,
-//         },
-//       });
-//     }
-//   }
-
-//   const amountValue = options.amount ?? options.filters?.amount;
-//   const parsedAmount =
-//     amountValue !== undefined ? Number(amountValue) : undefined;
-//   const parsedPriceMin =
-//     options.priceMin !== undefined ? Number(options.priceMin) : undefined;
-//   const parsedPriceMax =
-//     options.priceMax !== undefined ? Number(options.priceMax) : undefined;
-
-//   const hasAmountFilter =
-//     parsedAmount !== undefined && !Number.isNaN(parsedAmount);
-//   const hasPriceMin =
-//     parsedPriceMin !== undefined && !Number.isNaN(parsedPriceMin);
-//   const hasPriceMax =
-//     parsedPriceMax !== undefined && !Number.isNaN(parsedPriceMax);
-
-//   if (hasAmountFilter || hasPriceMin || hasPriceMax) {
-//     const priceFilter: Prisma.FloatFilter = {};
-
-//     if (hasAmountFilter) {
-//       priceFilter.equals = parsedAmount;
-//     }
-
-//     if (hasPriceMin) {
-//       priceFilter.gte = parsedPriceMin;
-//     }
-
-//     if (hasPriceMax) {
-//       priceFilter.lte = parsedPriceMax;
-//     }
-
-//     andConditions.push({
-//       subscriptionOffer: {
-//         is: {
-//           price: priceFilter,
-//         },
-//       },
-//     });
-//   }
-
-//   // totalReferrals filter like price range filter
-//     // totalReferrals filter like price range filter
-//     const parsedTotalReferralsMin =
-//       options.totalReferralsMin !== undefined ? Number(options.totalReferralsMin) : undefined;
-//     const parsedTotalReferralsMax =
-//       options.totalReferralsMax !== undefined ? Number(options.totalReferralsMax) : undefined;
-
-//     const hasTotalReferralsMin =
-//       parsedTotalReferralsMin !== undefined && !Number.isNaN(parsedTotalReferralsMin);
-//     const hasTotalReferralsMax =
-//       parsedTotalReferralsMax !== undefined && !Number.isNaN(parsedTotalReferralsMax);
-
-//     if (hasTotalReferralsMin || hasTotalReferralsMax) {
-//       const totalReferralsFilter: Prisma.IntFilter = {};
-
-//       if (hasTotalReferralsMin) {
-//         totalReferralsFilter.gte = parsedTotalReferralsMin;
-//       }
-//       if (hasTotalReferralsMax) {
-//         totalReferralsFilter.lte = parsedTotalReferralsMax;
-//       }
-
-//       andConditions.push({
-//         user: {
-//           trainers: {
-//             some: {
-//               totalReferrals: totalReferralsFilter,
-//             },
-//           },
-//         },
-//       });
-//     }
-
-
-//   if (options.paymentStatus) {
-//     andConditions.push({
-//       paymentStatus: options.paymentStatus as PaymentStatus,
-//     });
-//   }
-
-//   if (options.fullName) {
-//     andConditions.push({
-//       user: {
-//         fullName: {
-//           contains: options.fullName,
-//           mode: 'insensitive',
-//         },
-//       },
-//     });
-//   }
-
-//   if (options.email) {
-//     andConditions.push({
-//       user: {
-//         email: {
-//           contains: options.email,
-//           mode: 'insensitive',
-//         },
-//       },
-//     });
-//   }
 
 //   if (options.searchTerm) {
-//     const searchTerm = options.searchTerm;
-//     const searchableFields = options.searchFields?.length
-//       ? options.searchFields
-//       : ['fullName', 'email', 'title', 'description'];
-
-//     const orConditions: Prisma.UserSubscriptionWhereInput[] = [];
-
-//     if (searchableFields.includes('fullName')) {
-//       orConditions.push({
-//         user: {
-//           fullName: {
-//             contains: searchTerm,
-//             mode: 'insensitive',
-//           },
-//         },
-//       });
-//     }
-
-//     if (searchableFields.includes('email')) {
-//       orConditions.push({
-//         user: {
-//           email: {
-//             contains: searchTerm,
-//             mode: 'insensitive',
-//           },
-//         },
-//       });
-//     }
-
-//     if (searchableFields.includes('title')) {
-//       orConditions.push({
-//         subscriptionOffer: {
-//           is: {
-//             title: {
-//               contains: searchTerm,
-//               mode: 'insensitive',
-//             },
-//           },
-//         },
-//       });
-//     }
-
-//     if (searchableFields.includes('description')) {
-//       orConditions.push({
-//         subscriptionOffer: {
-//           is: {
-//             description: {
-//               contains: searchTerm,
-//               mode: 'insensitive',
-//             },
-//           },
-//         },
-//       });
-//     }
-
-//     if (orConditions.length > 0) {
-//       andConditions.push({ OR: orConditions });
-//     }
+//     whereQuery.OR = [
+//       { fullName: { contains: options.searchTerm, mode: 'insensitive' } },
+//       { email: { contains: options.searchTerm, mode: 'insensitive' } },
+//     ];
 //   }
 
-//   const whereConditions: Prisma.UserSubscriptionWhereInput = {
-//     AND: andConditions,
-//   };
-
-//   let orderBy: Prisma.UserSubscriptionOrderByWithRelationInput = {
-//     createdAt: sortOrder,
-//   };
-
-//   if (sortBy === 'amount') {
-//     orderBy = {
-//       subscriptionOffer: {
-//         price: sortOrder,
-//       },
-//     };
-//   } else if (sortBy === 'trainerName') {
-//     orderBy = {
-//       user: {
-//         fullName: sortOrder,
-//       },
-//     };
-//   } else if (sortBy === 'email') {
-//     orderBy = {
-//       user: {
-//         email: sortOrder,
-//       },
-//     };
-//   } else if (
-//     ['createdAt', 'updatedAt', 'startDate', 'endDate'].includes(sortBy)
-//   ) {
-//     orderBy = {
-//       [sortBy]: sortOrder,
-//     } as Prisma.UserSubscriptionOrderByWithRelationInput;
-//   }
-
-//   const [result, total] = await prisma.$transaction([
-//     prisma.userSubscription.findMany({
-//       where: whereConditions,
-//       skip,
-//       take: limit,
-//       orderBy,
-//       include: {
-//         subscriptionOffer: true,
-//         user: {
-//           select: {
-//             fullName: true,
-//             image: true,
-//             email: true,
-//             trainers: {
-//               select: {
-//                 totalReferrals: true,
-//               },
-//               take: 1,
-//             },
-//           },
-//         },
-//         subscriptionAdminOverrides: {
+// const [users, total] = await prisma.$transaction([
+//   prisma.user.findMany({
+//     where: whereQuery,
+//     skip,
+//     take: limit,
+//     include: {
+//       userSubscriptions: {
 //         orderBy: { createdAt: 'desc' },
-//         take: 1 
-//       }
+//         take: 1,
+//         include: { 
+//           subscriptionOffer: true,
+
+//           subscriptionAdminOverrides: {
+//             orderBy: { createdAt: 'desc' },
+//             take: 1 
+//           }
+//         }
 //       },
-//     }),
-//     prisma.userSubscription.count({
-//       where: whereConditions,
-//     }),
-//   ]);
-
+  
+//       payment: {
+//         where: {
+//           status: 'COMPLETED',
+//           productId: null, 
+//         },
+//         orderBy: { createdAt: 'desc' },
+//         take: 1
+//       },
+//       trainers: { select: { totalReferrals: true }, take: 1 }
+//     },
+//     orderBy: { createdAt: 'desc' }
+//   }),
+//   prisma.user.count({ where: whereQuery })
+// ]);
 //   const now = new Date();
+//   // const formattedResult = users.map(user => {
+//   //   const sub = user.userSubscriptions[0] as any; 
+    
+  
+//   //   const defaultOffer = {
+//   //     title: 'No Plan',
+//   //     duration: 'N/A',
+//   //     price: 0
+//   //   };
 
-//   const transformedResult = result.map(({ user, ...item }) => ({
-//     ...item,
+
+//   // const latestOverride = sub?.subscriptionAdminOverrides?.[0];
+//   // const basePrice = sub?.subscriptionOffer?.price || 0;
+//   // const actualPaidPrice = latestOverride ? latestOverride.overridePrice : basePrice;
+//   //   return {
+//   //     id: sub?.id || user.id,
+//   //     startDate: sub?.startDate || null,
+//   //     endDate: sub?.endDate || null,
+//   //     paymentStatus: sub?.paymentStatus || 'PENDING',
+  
+//   //     subscriptionOffer: sub?.subscriptionOffer ? sub.subscriptionOffer : defaultOffer,
+//   //     amount: actualPaidPrice, 
+//   //   originalPrice: basePrice, 
+//   //   isDiscounted: actualPaidPrice < basePrice,
+//   //     trainerInfo: {
+//   //       name: user.fullName,
+//   //       image: user.image,
+//   //       email: user.email,
+//   //       totalReferrals: user.trainers[0]?.totalReferrals || 0,
+//   //     },
+//   //     subscriptionState: sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive',
+//   //   };
+//   // });
+// const formattedResult = users.map(user => {
+//   const sub = user.userSubscriptions[0] as any;
+//   const latestPayment = (user as any).payment?.[0]; 
+  
+
+//   const originalPrice = sub?.subscriptionOffer?.price || 0;
+  
+
+//   const latestOverridePrice = sub?.subscriptionAdminOverrides?.[0]?.overridePrice;
+//   const amountPaid = latestPayment?.paymentAmount ?? latestOverridePrice ?? originalPrice;
+
+//   const defaultOffer = { title: 'No Plan', duration: 'N/A', price: 0 };
+
+//   return {
+//     id: sub?.id || user.id,
+//     startDate: sub?.startDate || null,
+//     endDate: sub?.endDate || null,
+//     paymentStatus: sub?.paymentStatus || 'PENDING',
+//     subscriptionOffer: sub?.subscriptionOffer ? sub.subscriptionOffer : defaultOffer,
+    
+    
+//     amount: amountPaid,        
+//     originalPrice: originalPrice, 
+//     isDiscounted: amountPaid < originalPrice, 
+    
 //     trainerInfo: {
 //       name: user.fullName,
 //       image: user.image,
 //       email: user.email,
 //       totalReferrals: user.trainers[0]?.totalReferrals || 0,
 //     },
-//     subscriptionState: item.endDate > now ? 'active' : 'expired',
-//   }));
-
-//   return formatPaginationResponse(transformedResult, total, page, limit);
+//     subscriptionState: sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive',
+//   };
+// });
+//   return formatPaginationResponse(formattedResult, total, page, limit);
 // };
-// src/app/modules/userSubscription/userSubscription.service.ts
 
-// src/app/modules/userSubscription/userSubscription.service.ts
+// v2 
+// const getUserSubscriptionListFromDb = async (
+//   _userId: string,
+//   options: ISearchAndFilterOptions = {},
+// ) => {
+//   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+
+//   // ১. বেস ফিল্টার (সব ট্রেইনার যারা ডিলিট হয়নি)
+//   const whereQuery: Prisma.UserWhereInput = {
+//     role: UserRoleEnum.TRAINER,
+//     isDeleted: false,
+//     isVerified: true,
+//   };
+
+//   // ২. সার্চ লজিক (নাম বা ইমেইল)
+//   if (options.searchTerm) {
+//     whereQuery.OR = [
+//       { fullName: { contains: options.searchTerm, mode: 'insensitive' } },
+//       { email: { contains: options.searchTerm, mode: 'insensitive' } },
+//     ];
+//   }
+
+//   // ৩. রেফারাল ফিল্টার (যেমন: যাদের অন্তত ৫টি রেফারাল আছে)
+//   if (options.totalReferralsMin !== undefined || options.totalReferralsMax !== undefined) {
+//     whereQuery.trainers = {
+//       some: {
+//         totalReferrals: {
+//           gte: options.totalReferralsMin ? Number(options.totalReferralsMin) : undefined,
+//           lte: options.totalReferralsMax ? Number(options.totalReferralsMax) : undefined,
+//         }
+//       }
+//     };
+//   }
+
+//   // ৪. সর্টিং কন্ডিশন তৈরি
+//   let orderBy: any = { createdAt: 'desc' }; // ডিফল্ট
+//   if (sortBy === 'name') orderBy = { fullName: sortOrder };
+//   if (sortBy === 'joinedDate') orderBy = { createdAt: sortOrder };
+//   if (sortBy === 'referrals') orderBy = { trainers: { _count: sortOrder } };
+
+//   const [users, total] = await prisma.$transaction([
+//     prisma.user.findMany({
+//       where: whereQuery,
+//       skip,
+//       take: Number(limit),
+//       include: {
+//         userSubscriptions: {
+//           orderBy: { createdAt: 'desc' },
+//           take: 1,
+//           include: { 
+//             subscriptionOffer: true,
+//             subscriptionAdminOverrides: { orderBy: { createdAt: 'desc' }, take: 1 }
+//           }
+//         },
+//         payment: {
+//           where: { status: 'COMPLETED', productId: null },
+//           orderBy: { createdAt: 'desc' },
+//           take: 1
+//         },
+//         trainers: { select: { totalReferrals: true }, take: 1 }
+//       },
+//       orderBy: orderBy
+//     }),
+//     prisma.user.count({ where: whereQuery })
+//   ]);
+
+//   const now = new Date();
+//   const formattedResult = users.map(user => {
+//     const sub = user.userSubscriptions[0] as any;
+//     const latestPayment = (user as any).payment?.[0];
+//     const basePrice = sub?.subscriptionOffer?.price || 0;
+//     const latestOverridePrice = sub?.subscriptionAdminOverrides?.[0]?.overridePrice;
+    
+//     // একচুয়াল অ্যামাউন্ট লজিক
+//     const actualAmount = latestPayment?.paymentAmount ?? latestOverridePrice ?? basePrice;
+//     const defaultOffer = { title: 'N/A', duration: 'N/A', price: 0 };
+
+//     return {
+//       id: sub?.id || user.id,
+//       startDate: sub?.startDate || null,
+//       endDate: sub?.endDate || null,
+//       paymentStatus: sub?.paymentStatus || 'NO_PLAN',
+//       subscriptionOffer: sub?.subscriptionOffer || defaultOffer,
+//       amount: Number(actualAmount.toFixed(2)),
+//       originalPrice: Number(basePrice.toFixed(2)),
+//       isDiscounted: actualAmount < basePrice && basePrice > 0,
+//       trainerInfo: {
+//         id: user.id,
+//         name: user.fullName,
+//         image: user.image,
+//         email: user.email,
+//         totalReferrals: user.trainers[0]?.totalReferrals || 0,
+//       },
+//       subscriptionState: sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive',
+//     };
+//   });
+
+//   return formatPaginationResponse(formattedResult, total, Number(page), Number(limit));
+// };
 
 const getUserSubscriptionListFromDb = async (
   _userId: string,
@@ -742,12 +661,14 @@ const getUserSubscriptionListFromDb = async (
 ) => {
   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
 
+
   const whereQuery: Prisma.UserWhereInput = {
     role: UserRoleEnum.TRAINER,
     isDeleted: false,
     isVerified: true,
   };
 
+  
   if (options.searchTerm) {
     whereQuery.OR = [
       { fullName: { contains: options.searchTerm, mode: 'insensitive' } },
@@ -755,132 +676,103 @@ const getUserSubscriptionListFromDb = async (
     ];
   }
 
-  // const [users, total] = await prisma.$transaction([
-  //   prisma.user.findMany({
-  //     where: whereQuery,
-  //     skip,
-  //     take: limit,
-  //     include: {
-  //       userSubscriptions: {
-  //         orderBy: { createdAt: 'desc' },
-  //         take: 1,
-  //         include: { subscriptionOffer: true }
-  //       },
-  //       subscriptionAdminOverrides: {
-  //           orderBy: { createdAt: 'desc' },
-  //           take: 1 
-  //         },
-  //       trainers: { select: { totalReferrals: true }, take: 1 }
-  //     },
-  //     orderBy: { createdAt: 'desc' }
-  //   }),
-  //   prisma.user.count({ where: whereQuery })
-  // ]);
-// src/app/modules/userSubscription/userSubscription.service.ts
 
-const [users, total] = await prisma.$transaction([
-  prisma.user.findMany({
+  const users = await prisma.user.findMany({
     where: whereQuery,
-    skip,
-    take: limit,
     include: {
       userSubscriptions: {
         orderBy: { createdAt: 'desc' },
         take: 1,
         include: { 
           subscriptionOffer: true,
-
-          subscriptionAdminOverrides: {
-            orderBy: { createdAt: 'desc' },
-            take: 1 
-          }
+          subscriptionAdminOverrides: { orderBy: { createdAt: 'desc' }, take: 1 }
         }
       },
-  
       payment: {
-        where: {
-          status: 'COMPLETED',
-          productId: null, 
-        },
+        where: { status: 'COMPLETED', productId: null },
         orderBy: { createdAt: 'desc' },
         take: 1
       },
       trainers: { select: { totalReferrals: true }, take: 1 }
     },
-    orderBy: { createdAt: 'desc' }
-  }),
-  prisma.user.count({ where: whereQuery })
-]);
+  });
+
   const now = new Date();
-  // const formattedResult = users.map(user => {
-  //   const sub = user.userSubscriptions[0] as any; 
+
+
+  let formattedResult = users.map(user => {
+    const sub = user.userSubscriptions[0] as any;
+    const latestPayment = (user as any).payment?.[0];
+    const basePrice = sub?.subscriptionOffer?.price || 0;
+    const latestOverridePrice = sub?.subscriptionAdminOverrides?.[0]?.overridePrice;
     
-  
-  //   const defaultOffer = {
-  //     title: 'No Plan',
-  //     duration: 'N/A',
-  //     price: 0
-  //   };
+    const actualAmount = latestPayment?.paymentAmount ?? latestOverridePrice ?? basePrice;
+    const defaultOffer = { title: 'N/A', duration: 'N/A', price: 0 };
+
+    const state = sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive';
+
+    return {
+      id: sub?.id || user.id,
+      startDate: sub?.startDate || null,
+      endDate: sub?.endDate || null,
+      paymentStatus: sub?.paymentStatus || 'NO_PLAN',
+      subscriptionOffer: sub?.subscriptionOffer || defaultOffer,
+      amount: Number(actualAmount.toFixed(2)),
+      originalPrice: Number(basePrice.toFixed(2)),
+      isDiscounted: actualAmount < basePrice && basePrice > 0,
+      subscriptionState: state, // active, expired, inactive
+      trainerInfo: {
+        id: user.id,
+        name: user.fullName,
+        image: user.image,
+        email: user.email,
+        totalReferrals: user.trainers[0]?.totalReferrals || 0,
+        joinedDate: user.createdAt
+      },
+    };
+  });
+
+  //  (Active/Inactive/Expired)
+  if (options.status) {
+    const filterStatus = options.status.toLowerCase();
+    formattedResult = formattedResult.filter(item => item.subscriptionState === filterStatus);
+  }
 
 
-  // const latestOverride = sub?.subscriptionAdminOverrides?.[0];
-  // const basePrice = sub?.subscriptionOffer?.price || 0;
-  // const actualPaidPrice = latestOverride ? latestOverride.overridePrice : basePrice;
-  //   return {
-  //     id: sub?.id || user.id,
-  //     startDate: sub?.startDate || null,
-  //     endDate: sub?.endDate || null,
-  //     paymentStatus: sub?.paymentStatus || 'PENDING',
-  
-  //     subscriptionOffer: sub?.subscriptionOffer ? sub.subscriptionOffer : defaultOffer,
-  //     amount: actualPaidPrice, 
-  //   originalPrice: basePrice, 
-  //   isDiscounted: actualPaidPrice < basePrice,
-  //     trainerInfo: {
-  //       name: user.fullName,
-  //       image: user.image,
-  //       email: user.email,
-  //       totalReferrals: user.trainers[0]?.totalReferrals || 0,
-  //     },
-  //     subscriptionState: sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive',
-  //   };
-  // });
-const formattedResult = users.map(user => {
-  const sub = user.userSubscriptions[0] as any;
-  const latestPayment = (user as any).payment?.[0]; 
-  
+  formattedResult.sort((a: any, b: any) => {
+    let valA, valB;
 
-  const originalPrice = sub?.subscriptionOffer?.price || 0;
-  
+    switch (sortBy) {
+      case 'amount':
+        valA = a.amount;
+        valB = b.amount;
+        break;
+      case 'name':
+        valA = a.trainerInfo.name.toLowerCase();
+        valB = b.trainerInfo.name.toLowerCase();
+        break;
+      case 'referrals':
+        valA = a.trainerInfo.totalReferrals;
+        valB = b.trainerInfo.totalReferrals;
+        break;
+      case 'joinedDate':
+      default:
+        valA = new Date(a.trainerInfo.joinedDate).getTime();
+        valB = new Date(b.trainerInfo.joinedDate).getTime();
+        break;
+    }
 
-  const latestOverridePrice = sub?.subscriptionAdminOverrides?.[0]?.overridePrice;
-  const amountPaid = latestPayment?.paymentAmount ?? latestOverridePrice ?? originalPrice;
+    if (sortOrder === 'asc') return valA > valB ? 1 : -1;
+    return valA < valB ? 1 : -1;
+  });
 
-  const defaultOffer = { title: 'No Plan', duration: 'N/A', price: 0 };
 
-  return {
-    id: sub?.id || user.id,
-    startDate: sub?.startDate || null,
-    endDate: sub?.endDate || null,
-    paymentStatus: sub?.paymentStatus || 'PENDING',
-    subscriptionOffer: sub?.subscriptionOffer ? sub.subscriptionOffer : defaultOffer,
-    
-    
-    amount: amountPaid,        
-    originalPrice: originalPrice, 
-    isDiscounted: amountPaid < originalPrice, 
-    
-    trainerInfo: {
-      name: user.fullName,
-      image: user.image,
-      email: user.email,
-      totalReferrals: user.trainers[0]?.totalReferrals || 0,
-    },
-    subscriptionState: sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive',
-  };
-});
-  return formatPaginationResponse(formattedResult, total, page, limit);
+  const total = formattedResult.length;
+  const paginatedData = formattedResult.slice(skip, skip + Number(limit));
+
+  return formatPaginationResponse(paginatedData, total, Number(page), Number(limit));
 };
+
 const getUserSubscriptionByIdFromDb = async (
   userId: string,
   userSubscriptionId: string,
