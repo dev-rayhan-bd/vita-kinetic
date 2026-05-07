@@ -15,11 +15,12 @@ import {
   getPaginationQuery,
 } from '../../utils/pagination';
 import { notificationService } from '../notification/notification.service';
-import admin from '../../utils/firebase';
-import { stat } from 'fs';
+
 import prisma from '../../utils/prisma';
-import { get } from 'http';
+
 import { deleteFileFromSpace } from '../../utils/deleteImage';
+
+
 
 // const getDashboardStatsFromDb = async (
 //   userId: string,
@@ -53,7 +54,7 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //       ? new Date(targetUsersYear, 11, 31, 23, 59, 59, 999)
 //       : undefined;
 
-//   // totals for users/sellers - filter by usersYear if provided; else last month (same as userGrowthByMonth)
+//   // 1. Total Users and Trainers count
 //   const totalUsers = await prisma.user.count({
 //     where: {
 //       role: UserRoleEnum.MEMBER,
@@ -70,42 +71,55 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //     },
 //   });
 
-//   const totalTrainers = await prisma.user.count({
-//     where: {
-//       role: UserRoleEnum.TRAINER,
-//       status: UserStatus.ACTIVE,
-//       isVerified: true,
-//       isProfileComplete: true,
-//       ...(targetUsersYear
-//         ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
-//         : {
-//             createdAt: {
-//               gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-//             },
-//           }),
-//     },
-//   });
 
-//   // total products
-//   const totalProducts = await prisma.product.count({
+
+// const totalTrainers = await prisma.user.count({
+//   where: {
+//     role: UserRoleEnum.TRAINER,
+//     status: UserStatus.ACTIVE,
+//     isVerified: true,
+//     isDeleted: false,
+//     isProfileComplete: true,
+ 
+//     ...(targetUsersYear && {
+//       createdAt: { gte: usersYearStart, lte: usersYearEnd }
+//     }),
+//   },
+// });
+//   // 2. Updated Product Stats (Michael's Requirement - April 8th)
+  
+//   // A. Total Products in the system (Global)
+//   const totalProductsCount = await prisma.product.count();
+
+//   // B. Purchasable Products (Live: Admin Approved AND Trainer Active)
+//   const totalPurchasable = await prisma.product.count({
 //     where: {
 //       isActive: true,
+//       status: ProductStatus.ACTIVE,
 //     },
 //   });
 
-//   // earningGrowth and totalEarnings: filter by earningsYear if provided; else overall/last month
-//   const earningWhere: any = {
-//     status: PaymentStatus.COMPLETED,
-//     // Find payments linked to trainer subscriptions (have stripeSubscriptionId)
-//     stripeSubscriptionId: { not: null },
-//     ...(targetEarningsYear
-//       ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
-//       : {
-//           createdAt: {
-//             gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-//           },
-//         }),
-//   };
+//   // C. Non-Purchasable Products (Blocked by Admin OR Set to Inactive by Trainer)
+//   const totalNonPurchasable = await prisma.product.count({
+//     where: {
+//       OR: [
+//         { isActive: false },
+//         { status: ProductStatus.INACTIVE }
+//       ]
+//     },
+//   });
+
+
+
+// const earningWhere: any = {
+//   status: PaymentStatus.COMPLETED,
+
+//   productId: null, 
+//   stripeSubscriptionId: { not: null }, 
+//   ...(targetEarningsYear
+//     ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
+//     : {}),
+// };
 
 //   const earningGrowth = await prisma.payment.groupBy({
 //     by: ['createdAt'],
@@ -116,26 +130,28 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //     orderBy: { createdAt: 'asc' },
 //   });
 
-//   // Calculate total earnings from all completed trainer subscription payments
-//   const totalEarnings = await prisma.payment.aggregate({
-//     _sum: {
-//       paymentAmount: true,
-//     },
-//     where: {
-//       status: PaymentStatus.COMPLETED,
-//       stripeSubscriptionId: { not: null },
-//       ...(targetEarningsYear
-//         ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
-//         : {}),
-//     },
-//   });
-
-//   // recentUsers: filter by usersYear if provided; else last month
+//   // const totalEarnings = await prisma.payment.aggregate({
+//   //   _sum: {
+//   //     paymentAmount: true,
+//   //   },
+//   //   where: {
+//   //     status: PaymentStatus.COMPLETED,
+//   //     stripeSubscriptionId: { not: null },
+//   //     ...(targetEarningsYear
+//   //       ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
+//   //       : {}),
+//   //   },
+//   // });
+// const totalEarnings = await prisma.payment.aggregate({
+//   _sum: {
+//     paymentAmount: true,
+//   },
+//   where: earningWhere, 
+// });
+//   // 4. Recent Users and Monthly Growth Chart logic
 //   const recentUsers = await prisma.user.findMany({
 //     where: {
 //       status: UserStatus.ACTIVE,
-//       // isVerified: true,
-//       // isProfileComplete: true,
 //       ...(targetUsersYear
 //         ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
 //         : {
@@ -153,7 +169,6 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //     orderBy: { createdAt: 'asc' as const },
 //   });
 
-//   // Month bucket interfaces
 //   interface MonthBucket {
 //     label: string;
 //     year: number;
@@ -177,16 +192,14 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //         label: d.toLocaleString('default', { month: 'short', year: 'numeric' }),
 //         year: y,
 //         month: m,
-//         ...(arr === (arr as any) ? { total: 0 } : {}),
+//         ...(arr === (monthsEarnings as any) ? { total: 0 } : {}),
 //       } as any);
 //     }
 //   };
 
-//   // Build separate month arrays for earnings and users so each year filter only affects its own growth
 //   const monthsEarnings: MonthBucket[] = [];
 //   const monthsUsers: MonthBucketCount[] = [];
 
-//   // Build months for earnings
 //   if (targetEarningsYear !== undefined) {
 //     addYearMonthsTo(monthsEarnings, targetEarningsYear);
 //   } else {
@@ -200,7 +213,6 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //     years.forEach(y => addYearMonthsTo(monthsEarnings as any, y));
 //   }
 
-//   // Build months for users
 //   if (targetUsersYear !== undefined) {
 //     addYearMonthsTo(monthsUsers as any, targetUsersYear);
 //   } else {
@@ -213,7 +225,6 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //     years.forEach(y => addYearMonthsTo(monthsUsers as any, y));
 //   }
 
-//   // Map earningGrowth to monthsEarnings (summing into the correct year/month slot)
 //   earningGrowth.forEach(item => {
 //     const date = new Date(item.createdAt);
 //     const idx = monthsEarnings.findIndex(
@@ -224,9 +235,7 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //     }
 //   });
 
-//   // Prepare user growth per month with month name (count users per selected roles) using monthsUsers only
-//   const userGrowthByMonth: { month: string; role: string; count: number }[] =
-//     [];
+//   const userGrowthByMonth: { month: string; role: string; count: number }[] = [];
 //   monthsUsers.forEach(month => {
 //     [UserRoleEnum.MEMBER, UserRoleEnum.TRAINER].forEach(role => {
 //       const count = recentUsers.filter(
@@ -245,20 +254,38 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //     });
 //   });
 
-//   // Total visitors (all time or filtered by usersYear if provided)
-//   const totalVisitors = await prisma.websiteVisitor.count({
-//     where: {
-//       ...(targetUsersYear
-//         ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
-//         : {}),
-//     },
-//   });
+//   // 5. Total visitors
+//   // const totalVisitors = await prisma.websiteVisitor.count({
+//   //   where: {
+//   //     ...(targetUsersYear
+//   //       ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
+//   //       : {}),
+//   //   },
+//   // });
 
+// const visitorsData = await prisma.websiteVisitor.groupBy({
+//   by: ['ipAddress'],
+//   where: {
+//     isBot: false,
+//     ...(targetUsersYear
+//       ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
+//       : {}),
+//   },
+// });
+
+// const totalVisitorsCount = visitorsData.length; 
+//   // 6. Return everything merged
 //   return {
 //     totalUsers,
 //     totalTrainers,
-//     totalProducts,
-//     totalVisitors,
+//     totalProducts: totalProductsCount,
+  
+//     productStats: {
+//       purchasable: totalPurchasable,
+//       nonPurchasable: totalNonPurchasable,
+//       message: `${totalPurchasable} live products vs ${totalNonPurchasable} restricted/inactive`,
+//     },
+//     totalVisitors: totalVisitorsCount,
 //     totalEarnings: totalEarnings._sum.paymentAmount || 0,
 //     earningGrowth: monthsEarnings.map(m => ({
 //       label: m.label,
@@ -267,416 +294,118 @@ import { deleteFileFromSpace } from '../../utils/deleteImage';
 //     userGrowthByMonth,
 //   };
 // };
+// src/app/modules/admin/admin.service.ts
 
 const getDashboardStatsFromDb = async (
   userId: string,
   earningsYear?: string,
   usersYear?: string,
 ) => {
-  const earningsYearNum = earningsYear ? parseInt(earningsYear, 10) : undefined;
-  const usersYearNum = usersYear ? parseInt(usersYear, 10) : undefined;
+  const currentYear = new Date().getFullYear();
+  const targetEarningsYear = earningsYear ? parseInt(earningsYear, 10) : currentYear;
+  const targetUsersYear = usersYear ? parseInt(usersYear, 10) : currentYear;
 
-  const targetEarningsYear: number | undefined =
-    typeof earningsYearNum === 'number' && !Number.isNaN(earningsYearNum)
-      ? earningsYearNum
-      : undefined;
-  const earningsYearStart =
-    targetEarningsYear !== undefined
-      ? new Date(targetEarningsYear, 0, 1)
-      : undefined;
-  const earningsYearEnd =
-    targetEarningsYear !== undefined
-      ? new Date(targetEarningsYear, 11, 31, 23, 59, 59, 999)
-      : undefined;
 
-  const targetUsersYear: number | undefined =
-    typeof usersYearNum === 'number' && !Number.isNaN(usersYearNum)
-      ? usersYearNum
-      : undefined;
-  const usersYearStart =
-    targetUsersYear !== undefined ? new Date(targetUsersYear, 0, 1) : undefined;
-  const usersYearEnd =
-    targetUsersYear !== undefined
-      ? new Date(targetUsersYear, 11, 31, 23, 59, 59, 999)
-      : undefined;
-
-  // 1. Total Users and Trainers count
-  const totalUsers = await prisma.user.count({
-    where: {
-      role: UserRoleEnum.MEMBER,
-      status: UserStatus.ACTIVE,
-      isVerified: true,
-      isProfileComplete: true,
-      ...(targetUsersYear
-        ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
-        : {
-            createdAt: {
-              gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-            },
-          }),
-    },
-  });
-
-  // const totalTrainers = await prisma.user.count({
-  //   where: {
-  //     role: UserRoleEnum.TRAINER,
-  //     status: UserStatus.ACTIVE,
-  //     isVerified: true,
-  //      isDeleted: false,
-  //     isProfileComplete: true,
-  //     ...(targetUsersYear
-  //       ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
-  //       : {
-  //           createdAt: {
-  //             gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-  //           },
-  //         }),
-  //   },
-  // });
-
-const totalTrainers = await prisma.user.count({
-  where: {
-    role: UserRoleEnum.TRAINER,
-    status: UserStatus.ACTIVE,
-    isVerified: true,
-    isDeleted: false,
-    isProfileComplete: true,
- 
-    ...(targetUsersYear && {
-      createdAt: { gte: usersYearStart, lte: usersYearEnd }
-    }),
-  },
-});
-  // 2. Updated Product Stats (Michael's Requirement - April 8th)
+  const earningsYearStart = new Date(Date.UTC(targetEarningsYear, 0, 1));
+  const earningsYearEnd = new Date(Date.UTC(targetEarningsYear, 11, 31, 23, 59, 59, 999));
   
-  // A. Total Products in the system (Global)
-  const totalProductsCount = await prisma.product.count();
+  const usersYearStart = new Date(Date.UTC(targetUsersYear, 0, 1));
+  const usersYearEnd = new Date(Date.UTC(targetUsersYear, 11, 31, 23, 59, 59, 999));
 
-  // B. Purchasable Products (Live: Admin Approved AND Trainer Active)
+  const [totalUsers, totalTrainers] = await Promise.all([
+    prisma.user.count({
+      where: { role: UserRoleEnum.MEMBER, status: UserStatus.ACTIVE, isVerified: true, isDeleted: false },
+    }),
+    prisma.user.count({
+      where: { role: UserRoleEnum.TRAINER, status: UserStatus.ACTIVE, isVerified: true, isDeleted: false },
+    }),
+  ]);
+
+  const totalProductsCount = await prisma.product.count();
   const totalPurchasable = await prisma.product.count({
-    where: {
-      isActive: true,
-      status: ProductStatus.ACTIVE,
-    },
+    where: { isActive: true, status: ProductStatus.ACTIVE },
   });
 
-  // C. Non-Purchasable Products (Blocked by Admin OR Set to Inactive by Trainer)
-  const totalNonPurchasable = await prisma.product.count({
+  const subscriptionPayments = await prisma.payment.findMany({
     where: {
+      status: PaymentStatus.COMPLETED,
+      createdAt: { gte: earningsYearStart, lte: earningsYearEnd },
+
       OR: [
-        { isActive: false },
-        { status: ProductStatus.INACTIVE }
+        { productId: null },
+        { productId: { isSet: false } as any } 
       ]
     },
+    select: { paymentAmount: true, createdAt: true },
   });
 
-  // 3. Earning Growth and Total Earnings logic
-  // const earningWhere: any = {
-  //   status: PaymentStatus.COMPLETED,
-  //   stripeSubscriptionId: { not: null },
-  //   ...(targetEarningsYear
-  //     ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
-  //     : {
-  //         createdAt: {
-  //           gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-  //         },
-  //       }),
-  // };
-const earningWhere: any = {
-  status: PaymentStatus.COMPLETED,
+  // const totalEarningsAmount = subscriptionPayments.reduce((sum, p) => sum + (p.paymentAmount || 0), 0);
+const totalEarningsAmount = subscriptionPayments.reduce(
+  (sum, p) => sum + (p.paymentAmount || 0), // actual paid amount
+  0
+);
 
-  productId: null, 
-  stripeSubscriptionId: { not: null },
-  ...(targetEarningsYear
-    ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
-    : {}),
-};
-  const earningGrowth = await prisma.payment.groupBy({
-    by: ['createdAt'],
-    _sum: {
-      paymentAmount: true,
-    },
-    where: earningWhere,
-    orderBy: { createdAt: 'asc' },
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  
+  const earningGrowth = monthNames.map((month, index) => {
+    const monthlySum = subscriptionPayments
+      .filter(p => new Date(p.createdAt).getUTCMonth() === index)
+      .reduce((sum, p) => sum + (p.paymentAmount || 0), 0);
+
+    return {
+      label: `${month} ${targetEarningsYear}`,
+      total: Number(monthlySum.toFixed(2)),
+    };
   });
 
-  // const totalEarnings = await prisma.payment.aggregate({
-  //   _sum: {
-  //     paymentAmount: true,
-  //   },
-  //   where: {
-  //     status: PaymentStatus.COMPLETED,
-  //     stripeSubscriptionId: { not: null },
-  //     ...(targetEarningsYear
-  //       ? { createdAt: { gte: earningsYearStart, lte: earningsYearEnd } }
-  //       : {}),
-  //   },
-  // });
-const totalEarnings = await prisma.payment.aggregate({
-  _sum: {
-    paymentAmount: true,
-  },
-  where: earningWhere, 
-});
-  // 4. Recent Users and Monthly Growth Chart logic
+  
   const recentUsers = await prisma.user.findMany({
     where: {
       status: UserStatus.ACTIVE,
-      ...(targetUsersYear
-        ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
-        : {
-            createdAt: {
-              gte: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-            },
-          }),
-    },
-    select: {
-      createdAt: true,
-      role: true,
       isVerified: true,
-      isProfileComplete: true,
+      isDeleted: false,
+      role: { in: [UserRoleEnum.MEMBER, UserRoleEnum.TRAINER] },
+      createdAt: { gte: usersYearStart, lte: usersYearEnd },
     },
-    orderBy: { createdAt: 'asc' as const },
+    select: { createdAt: true, role: true },
   });
 
-  interface MonthBucket {
-    label: string;
-    year: number;
-    month: number;
-    total: number;
-  }
-
-  interface MonthBucketCount {
-    label: string;
-    year: number;
-    month: number;
-  }
-
-  const addYearMonthsTo = (
-    arr: { label: string; year: number; month: number; total?: number }[],
-    y: number,
-  ) => {
-    for (let m = 0; m < 12; m++) {
-      const d = new Date(y, m, 1);
-      arr.push({
-        label: d.toLocaleString('default', { month: 'short', year: 'numeric' }),
-        year: y,
-        month: m,
-        ...(arr === (monthsEarnings as any) ? { total: 0 } : {}),
-      } as any);
-    }
-  };
-
-  const monthsEarnings: MonthBucket[] = [];
-  const monthsUsers: MonthBucketCount[] = [];
-
-  if (targetEarningsYear !== undefined) {
-    addYearMonthsTo(monthsEarnings, targetEarningsYear);
-  } else {
-    const now = new Date();
-    const yearsSet = new Set<number>([now.getFullYear()]);
-    earningGrowth.forEach(item => {
-      const y = new Date(item.createdAt).getFullYear();
-      yearsSet.add(y);
-    });
-    const years = Array.from(yearsSet).sort((a, b) => a - b);
-    years.forEach(y => addYearMonthsTo(monthsEarnings as any, y));
-  }
-
-  if (targetUsersYear !== undefined) {
-    addYearMonthsTo(monthsUsers as any, targetUsersYear);
-  } else {
-    const now = new Date();
-    const yearsSet = new Set<number>([now.getFullYear()]);
-    recentUsers.forEach(u => {
-      yearsSet.add(u.createdAt.getFullYear());
-    });
-    const years = Array.from(yearsSet).sort((a, b) => a - b);
-    years.forEach(y => addYearMonthsTo(monthsUsers as any, y));
-  }
-
-  earningGrowth.forEach(item => {
-    const date = new Date(item.createdAt);
-    const idx = monthsEarnings.findIndex(
-      m => m.year === date.getFullYear() && m.month === date.getMonth(),
-    );
-    if (idx !== -1) {
-      monthsEarnings[idx].total += item._sum?.paymentAmount || 0;
-    }
-  });
-
-  const userGrowthByMonth: { month: string; role: string; count: number }[] = [];
-  monthsUsers.forEach(month => {
+  const userGrowthByMonth: any[] = [];
+  monthNames.forEach((month, index) => {
     [UserRoleEnum.MEMBER, UserRoleEnum.TRAINER].forEach(role => {
-      const count = recentUsers.filter(
-        u =>
-          u.createdAt.getFullYear() === month.year &&
-          u.createdAt.getMonth() === month.month &&
-          u.role === role &&
-          u.isVerified === true &&
-          u.isProfileComplete === true,
+      const count = recentUsers.filter(u => 
+        new Date(u.createdAt).getUTCMonth() === index && u.role === role
       ).length;
+
       userGrowthByMonth.push({
-        month: month.label,
-        role,
-        count,
+        month: `${month} ${targetUsersYear}`,
+        role: role,
+        count: count,
       });
     });
   });
 
-  // 5. Total visitors
-  // const totalVisitors = await prisma.websiteVisitor.count({
-  //   where: {
-  //     ...(targetUsersYear
-  //       ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
-  //       : {}),
-  //   },
-  // });
 
-const visitorsData = await prisma.websiteVisitor.groupBy({
-  by: ['ipAddress'],
-  where: {
-    isBot: false,
-    ...(targetUsersYear
-      ? { createdAt: { gte: usersYearStart, lte: usersYearEnd } }
-      : {}),
-  },
-});
+  const visitorsData = await prisma.websiteVisitor.findMany({
+    where: { isBot: false },
+    distinct: ['ipAddress'],
+    select: { ipAddress: true }
+  });
 
-const totalVisitorsCount = visitorsData.length; 
-  // 6. Return everything merged
   return {
     totalUsers,
     totalTrainers,
     totalProducts: totalProductsCount,
-  
     productStats: {
       purchasable: totalPurchasable,
-      nonPurchasable: totalNonPurchasable,
-      message: `${totalPurchasable} live products vs ${totalNonPurchasable} restricted/inactive`,
+      nonPurchasable: totalProductsCount - totalPurchasable,
     },
-    totalVisitors: totalVisitorsCount,
-    totalEarnings: totalEarnings._sum.paymentAmount || 0,
-    earningGrowth: monthsEarnings.map(m => ({
-      label: m.label,
-      total: m.total,
-    })),
+    totalVisitors: visitorsData.length,
+    totalEarnings: Number(totalEarningsAmount.toFixed(2)),
+    earningGrowth,
     userGrowthByMonth,
   };
 };
-// const getAllUsersFromDb = async (
-//   userId: string,
-//   options: ISearchAndFilterOptions,
-// ) => {
-//   // Calculate pagination values
-//   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
-
-//   // Build search query for searchable fields
-//   const searchFields = ['fullName', 'email', 'phoneNumber', 'address'];
-//   const searchQuery = buildSearchQuery({
-//     searchTerm: options.searchTerm,
-//     searchFields,
-//   });
-
-//   // Build filter query
-//   const filterFields: Record<string, any> = {
-//     ...(options.userStatus && { status: options.userStatus }),
-//     ...(options.fullName && {
-//       fullName: {
-//         contains: options.fullName,
-//         mode: 'insensitive' as const,
-//       },
-//     }),
-//     ...(options.email && {
-//       email: {
-//         contains: options.email,
-//         mode: 'insensitive' as const,
-//       },
-//     }),
-//     ...(options.phoneNumber && {
-//       phoneNumber: {
-//         contains: options.phoneNumber,
-//         mode: 'insensitive' as const,
-//       },
-//     }),
-//     ...(options.address && {
-//       address: {
-//         contains: options.address,
-//         mode: 'insensitive' as const,
-//       },
-//     }),
-//     ...(options.role && {
-//       role: options.role,
-//       ...(options.role === UserRoleEnum.TRAINER && { isProfileComplete: true }),
-//     }),
-//     ...(options.userStatus && {
-//       status: {
-//         equals: options.userStatus,
-//       },
-//     }),
-//   };
-//   const filterQuery = buildFilterQuery(filterFields);
-
-//   // Date range filtering
-//   // const dateQuery = buildDateRangeQuery({
-//   //   startDate: options.startDate,
-//   //   endDate: options.endDate,
-//   //   dateField: 'createdAt',
-//   // });
-
-//   // Base query for BUYER role users
-//   const baseQuery = {
-//     // role: UserRoleEnum.MEMBER,
-//     // status: UserStatus.ACTIVE,
-//     // Exclude super admins and admins
-//     isVerified: true,
-//     isProfileComplete: true,
-//     NOT: {
-//       role: {
-//         in: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN],
-//       },
-//     },
-//     // status: { not: UserStatus.PENDING },
-//   };
-
-//   // Combine all queries
-//   const whereQuery = combineQueries(
-//     baseQuery,
-//     searchQuery,
-//     filterQuery,
-//     // dateQuery,
-//   );
-
-//   // Sorting
-//   const orderBy = getPaginationQuery(sortBy, sortOrder).orderBy;
-
-//   // Fetch total count for pagination
-//   const total = await prisma.user.count({ where: whereQuery });
-
-//   // Fetch paginated data
-//   const users = await prisma.user.findMany({
-//     where: whereQuery,
-//     skip,
-//     take: limit,
-//     orderBy,
-//     select: {
-//       id: true,
-//       fullName: true,
-//       email: true,
-//       role: true,
-//       phoneNumber: true,
-//       status: true,
-//       bio: true,
-//       image: true,
-//       fitnessGoals: true,
-//       address: true,
-//       createdAt: true,
-//     },
-//   });
-
-//   return formatPaginationResponse(users, total, page, limit);
-// };
-// src/app/modules/admin/admin.service.ts
 
 const getAllUsersFromDb = async (
   userId: string,

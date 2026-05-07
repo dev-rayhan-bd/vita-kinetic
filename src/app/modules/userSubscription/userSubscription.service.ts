@@ -755,52 +755,130 @@ const getUserSubscriptionListFromDb = async (
     ];
   }
 
-  const [users, total] = await prisma.$transaction([
-    prisma.user.findMany({
-      where: whereQuery,
-      skip,
-      take: limit,
-      include: {
-        userSubscriptions: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          include: { subscriptionOffer: true }
-        },
-        trainers: { select: { totalReferrals: true }, take: 1 }
-      },
-      orderBy: { createdAt: 'desc' }
-    }),
-    prisma.user.count({ where: whereQuery })
-  ]);
+  // const [users, total] = await prisma.$transaction([
+  //   prisma.user.findMany({
+  //     where: whereQuery,
+  //     skip,
+  //     take: limit,
+  //     include: {
+  //       userSubscriptions: {
+  //         orderBy: { createdAt: 'desc' },
+  //         take: 1,
+  //         include: { subscriptionOffer: true }
+  //       },
+  //       subscriptionAdminOverrides: {
+  //           orderBy: { createdAt: 'desc' },
+  //           take: 1 
+  //         },
+  //       trainers: { select: { totalReferrals: true }, take: 1 }
+  //     },
+  //     orderBy: { createdAt: 'desc' }
+  //   }),
+  //   prisma.user.count({ where: whereQuery })
+  // ]);
+// src/app/modules/userSubscription/userSubscription.service.ts
 
+const [users, total] = await prisma.$transaction([
+  prisma.user.findMany({
+    where: whereQuery,
+    skip,
+    take: limit,
+    include: {
+      userSubscriptions: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        include: { 
+          subscriptionOffer: true,
+
+          subscriptionAdminOverrides: {
+            orderBy: { createdAt: 'desc' },
+            take: 1 
+          }
+        }
+      },
+  
+      payment: {
+        where: {
+          status: 'COMPLETED',
+          productId: null, 
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 1
+      },
+      trainers: { select: { totalReferrals: true }, take: 1 }
+    },
+    orderBy: { createdAt: 'desc' }
+  }),
+  prisma.user.count({ where: whereQuery })
+]);
   const now = new Date();
-  const formattedResult = users.map(user => {
-    const sub = user.userSubscriptions[0];
+  // const formattedResult = users.map(user => {
+  //   const sub = user.userSubscriptions[0] as any; 
     
   
-    const defaultOffer = {
-      title: 'No Plan',
-      duration: 'N/A',
-      price: 0
-    };
+  //   const defaultOffer = {
+  //     title: 'No Plan',
+  //     duration: 'N/A',
+  //     price: 0
+  //   };
 
-    return {
-      id: sub?.id || user.id,
-      startDate: sub?.startDate || null,
-      endDate: sub?.endDate || null,
-      paymentStatus: sub?.paymentStatus || 'PENDING',
+
+  // const latestOverride = sub?.subscriptionAdminOverrides?.[0];
+  // const basePrice = sub?.subscriptionOffer?.price || 0;
+  // const actualPaidPrice = latestOverride ? latestOverride.overridePrice : basePrice;
+  //   return {
+  //     id: sub?.id || user.id,
+  //     startDate: sub?.startDate || null,
+  //     endDate: sub?.endDate || null,
+  //     paymentStatus: sub?.paymentStatus || 'PENDING',
   
-      subscriptionOffer: sub?.subscriptionOffer ? sub.subscriptionOffer : defaultOffer,
-      trainerInfo: {
-        name: user.fullName,
-        image: user.image,
-        email: user.email,
-        totalReferrals: user.trainers[0]?.totalReferrals || 0,
-      },
-      subscriptionState: sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive',
-    };
-  });
+  //     subscriptionOffer: sub?.subscriptionOffer ? sub.subscriptionOffer : defaultOffer,
+  //     amount: actualPaidPrice, 
+  //   originalPrice: basePrice, 
+  //   isDiscounted: actualPaidPrice < basePrice,
+  //     trainerInfo: {
+  //       name: user.fullName,
+  //       image: user.image,
+  //       email: user.email,
+  //       totalReferrals: user.trainers[0]?.totalReferrals || 0,
+  //     },
+  //     subscriptionState: sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive',
+  //   };
+  // });
+const formattedResult = users.map(user => {
+  const sub = user.userSubscriptions[0] as any;
+  const latestPayment = (user as any).payment?.[0]; 
+  
 
+  const originalPrice = sub?.subscriptionOffer?.price || 0;
+  
+
+  const latestOverridePrice = sub?.subscriptionAdminOverrides?.[0]?.overridePrice;
+  const amountPaid = latestPayment?.paymentAmount ?? latestOverridePrice ?? originalPrice;
+
+  const defaultOffer = { title: 'No Plan', duration: 'N/A', price: 0 };
+
+  return {
+    id: sub?.id || user.id,
+    startDate: sub?.startDate || null,
+    endDate: sub?.endDate || null,
+    paymentStatus: sub?.paymentStatus || 'PENDING',
+    subscriptionOffer: sub?.subscriptionOffer ? sub.subscriptionOffer : defaultOffer,
+    
+    
+    amount: amountPaid,        
+    originalPrice: originalPrice, 
+    isDiscounted: amountPaid < originalPrice, 
+    
+    trainerInfo: {
+      name: user.fullName,
+      image: user.image,
+      email: user.email,
+      totalReferrals: user.trainers[0]?.totalReferrals || 0,
+    },
+    subscriptionState: sub ? (sub.endDate > now ? 'active' : 'expired') : 'inactive',
+  };
+});
   return formatPaginationResponse(formattedResult, total, page, limit);
 };
 const getUserSubscriptionByIdFromDb = async (

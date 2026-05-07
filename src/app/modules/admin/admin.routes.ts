@@ -120,7 +120,7 @@ router.patch(
 );
 router.get(
   '/unique-cert-orgs',
-  auth(UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN),
+  // auth(UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN),
   adminController.getUniqueCertOrgs
 );
 export const adminRoutes = router;
