@@ -3,7 +3,8 @@ import jwt, { Secret, SignOptions } from "jsonwebtoken";
 export const generateToken = (
   payload: { id: string; email: string; role: string, purpose: string},
   secret: Secret,
-  expiresIn: string
+  expiresIn: string,
+   
 ) => {
   return jwt.sign(payload, secret, {
     algorithm: "HS256",
