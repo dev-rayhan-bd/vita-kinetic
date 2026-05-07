@@ -113,11 +113,18 @@ const totalEarningsAmount = subscriptionPayments.reduce(
   });
 
 
-  const visitorsData = await prisma.websiteVisitor.findMany({
-    where: { isBot: false },
-    distinct: ['ipAddress'],
-    select: { ipAddress: true }
-  });
+const totalVisitorsCount = await prisma.websiteVisitor.count({
+  where: {
+    isBot: false,
+   
+    ...(targetUsersYear && {
+      createdAt: {
+        gte: usersYearStart,
+        lte: usersYearEnd
+      }
+    }),
+  },
+});
 
   return {
     totalUsers,
@@ -127,7 +134,7 @@ const totalEarningsAmount = subscriptionPayments.reduce(
       purchasable: totalPurchasable,
       nonPurchasable: totalProductsCount - totalPurchasable,
     },
-    totalVisitors: visitorsData.length,
+    totalVisitors: totalVisitorsCount,
     totalEarnings: Number(totalEarningsAmount.toFixed(2)),
     earningGrowth,
     userGrowthByMonth,
