@@ -286,85 +286,7 @@ programEndDate.setDate(programEndDate.getDate() + (product.durationWeeks * 7));
 };
 
 
-// const getOrdersListFromDb = async (userId: string, role?: string, options?: ISearchAndFilterOptions) => {
-//   const isAdmin = role === UserRoleEnum.ADMIN || role === UserRoleEnum.SUPER_ADMIN;
-//   const paginationOptions = calculatePagination(options);
 
- 
-//   const whereConditions: any = isAdmin ? {} : { userId };
-
-
-//   if (!isAdmin) {
-//     whereConditions.paymentStatus = { not: PaymentStatus.PENDING };
-//   }
-
-
-//   if (options?.searchTerm) {
-//     whereConditions.OR = [
-//       { product: { productName: { contains: options.searchTerm, mode: 'insensitive' } } },
-//       { trainer: { user: { fullName: { contains: options.searchTerm, mode: 'insensitive' } } } }
-//     ];
-//   }
-
-//   if (options?.currentState) {
-//     whereConditions.currentState = options.currentState;
-//   }
-
-
-//   const [total, result] = await prisma.$transaction([
-//     prisma.order.count({ where: whereConditions }),
-//     prisma.order.findMany({
-//       where: whereConditions,
-//       include: {
-//         product: true,
-//         trainer: {
-//           include: { user: { select: { fullName: true, email: true, image: true } } }
-//         },
-//       },
-//       orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
-//       skip: paginationOptions.skip,
-//       take: paginationOptions.limit,
-//     })
-//   ]);
-
-//   // ৫. dynamic status maping (Michael's Core Requirement)
-//   const flattenedResult = result.map((order) => {
-//     const now = new Date();
-    
-//     // count program end date: CreatedAt + (durationWeeks * 7 days)
-//     const startDate = new Date(order.createdAt);
-//     const endDate = new Date(startDate);
-//     endDate.setDate(startDate.getDate() + (order.durationWeeks * 7));
-
-//     let finalDisplayStatus = order.currentState as string;
-
- 
-//     if (order.currentState === 'ACTIVE') {
-//       if (now > endDate) {
-//         finalDisplayStatus = 'COMPLETED';
-//       } else {
-//         finalDisplayStatus = 'ACTIVE';
-//       }
-//     } else {
-      
-//       finalDisplayStatus = order.currentState;
-//     }
-
-//     return {
-//       ...order,
-//       displayStatus: finalDisplayStatus, 
-//       programEndDate: endDate,
-//       showInvoiceButton: order.paymentStatus === 'COMPLETED', 
-//       trainer: order.trainer ? {
-//         trainerName: order.trainer.user?.fullName,
-//         trainerEmail: order.trainer.user?.email,
-//         trainerImage: order.trainer.user?.image,
-//       } : null,
-//     };
-//   });
-
-//   return formatPaginationResponse(flattenedResult, total, paginationOptions.page, paginationOptions.limit);
-// };
 const getOrdersListFromDb = async (userId: string, role?: string, options?: ISearchAndFilterOptions) => {
   const isAdmin = role === UserRoleEnum.ADMIN || role === UserRoleEnum.SUPER_ADMIN;
   const paginationOptions = calculatePagination(options);
@@ -412,6 +334,12 @@ const getOrdersListFromDb = async (userId: string, role?: string, options?: ISea
       trainer: {
         include: { user: { select: { fullName: true, email: true, image: true } } }
       },
+      //new addition to include only completed payments for non-admins
+       payments: {
+        where: { status: PaymentStatus.COMPLETED, orderId: { not: null }, 
+    productId: { not: null } },
+        orderBy: { paymentDate: 'desc' }
+      }
     },
     orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
    
@@ -437,6 +365,15 @@ const getOrdersListFromDb = async (userId: string, role?: string, options?: ISea
       displayStatus: finalDisplayStatus,
       programEndDate: endDate,
       showInvoiceButton: order.paymentStatus === 'COMPLETED',
+      // For non-admin users, show invoice only from payments relation
+            invoice: order.payments[0]?.invoice || order.invoice, 
+      allInvoices: order.payments.map(p => ({
+        invoiceUrl: p.invoice,
+        amount: p.paymentAmount,
+        date: p.paymentDate,
+        transactionId: p.paymentIntentId
+      })),
+
       trainer: order.trainer ? {
         trainerName: order.trainer.user?.fullName,
         trainerEmail: order.trainer.user?.email,
@@ -459,137 +396,10 @@ const getOrdersListFromDb = async (userId: string, role?: string, options?: ISea
 
   return formatPaginationResponse(paginatedData, total, paginationOptions.page, paginationOptions.limit);
 };
-// const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAndFilterOptions) => {
-//   // Calculate pagination
-//   const paginationOptions = calculatePagination({
-//     page: options?.page || 1,
-//     limit: options?.limit || 10,
-//     sortBy: options?.sortBy || 'createdAt',
-//     sortOrder: options?.sortOrder || 'desc',
-//   });
-  
-//   // Build where conditions
-//   const whereConditions: any = {
-//     trainerId,
-//   };
-  
-//   // --- UPDATED FILTER LOGIC (Michael's Requirement) ---
-//   if (options?.orderStatus) {
-//     const statusQuery = options.orderStatus.toUpperCase();
 
-//     if (statusQuery === 'ACTIVE') {
-//       // Active
-//       whereConditions.status = 'COMPLETED';
-//       whereConditions.currentState = 'ACTIVE';
-//     } 
-//     else if (statusQuery === 'PENDING') {
-//       // Pending
-//       whereConditions.status = 'PENDING';
-//     } 
-//     else if (statusQuery === 'COMPLETED' || statusQuery === 'COMPLETE') {
-//       // Complete
-//       whereConditions.currentState = 'COMPLETED';
-//     } 
-//     else {
 
-//       whereConditions.status = options.orderStatus as any;
-//     }
-//   }
 
-//   // --- REST OF THE CODE UNCHANGED ---
-//   if (options?.productName) {
-//     whereConditions.product = {
-//       productName: {
-//         contains: options.productName,
-//         mode: 'insensitive',
-//       },
-//     };
-//   }
 
-//   if (options?.currentState && !whereConditions.currentState) {
-//     whereConditions.currentState = options.currentState as any;
-//   }
-  
-//   if (options?.paymentStatus) {
-//     whereConditions.paymentStatus = options.paymentStatus as any;
-//   }
-  
-//   if (options?.searchTerm) {
-//     whereConditions.OR = [
-//       {
-//         user: {
-//           fullName: { contains: options.searchTerm, mode: 'insensitive' },
-//         },
-//       },
-//       {
-//         user: {
-//           email: { contains: options.searchTerm, mode: 'insensitive' },
-//         },
-//       },
-//     ];
-//   }
-  
-//   const total = await prisma.order.count({
-//     where: whereConditions,
-//   });
-  
-//   const result = await prisma.order.findMany({
-//     where: whereConditions,
-//     include: {
-//       product: {
-//         select: {
-//           id: true,
-//           productName: true,
-//           productImage: true,
-//           price: true,
-//         },
-//       },
-//       user: {
-//         select: {
-//           id: true,
-//           fullName: true,
-//           email: true,
-//           image: true,
-//         },
-//       },
-//       trainer: {
-//         select: {
-//           userId: true,
-//           user: {
-//             select: {
-//               fullName: true,
-//               email: true,
-//             },
-//           },
-//         },
-//       },
-//     },
-//     orderBy: {
-//       [paginationOptions.sortBy]: paginationOptions.sortOrder,
-//     },
-//     skip: paginationOptions.skip,
-//     take: paginationOptions.limit,
-//   });
-  
-//   if (result.length === 0) {
-//     return formatPaginationResponse([], total, paginationOptions.page, paginationOptions.limit);
-//   }
-
-//   const flattenedResult = result.map((order) => {
-//     const { trainer, user, ...orderWithoutRelations } = order;
-//     return {
-//       ...orderWithoutRelations,
-//       customer: {
-//         userId: user.id,
-//         customerName: user.fullName,
-//         customerEmail: user.email,
-//         customerImage: user.image,
-//       },
-//     };
-//   });
-  
-//   return formatPaginationResponse(flattenedResult, total, paginationOptions.page, paginationOptions.limit);
-// };
 const getTrainerOrdersListFromDb = async (trainerId: string, options?: ISearchAndFilterOptions) => {
 
   const paginationOptions = calculatePagination(options);
@@ -642,6 +452,10 @@ if (options?.serviceName) {
     include: {
       product: true,
       user: { select: { id: true, fullName: true, email: true, image: true } },
+       payments: {
+        where: { status: PaymentStatus.COMPLETED },
+        orderBy: { paymentDate: 'desc' }
+      }
     },
     orderBy: { [paginationOptions.sortBy]: paginationOptions.sortOrder },
   });
@@ -667,6 +481,14 @@ if (options?.serviceName) {
       ...order,
       displayStatus: finalDisplayStatus,
       programEndDate: endDate,
+        invoice: order.payments[0]?.invoice || order.invoice,
+      allInvoices: order.payments.map(p => ({
+        id: p.id,
+        invoiceUrl: p.invoice,
+        amount: p.paymentAmount,
+        date: p.paymentDate,
+        transactionId: p.paymentIntentId 
+      })),
       customer: {
         userId: order.user.id,
         customerName: order.user.fullName,

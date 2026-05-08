@@ -377,19 +377,62 @@ const createUserSubscriptionFromWebhook = async (
 };
 
 const getTrainerSubscriptionPlanFromDb = async (userId: string) => {
-  const user = await prisma.user.findUnique({
+  // const user = await prisma.user.findUnique({
+  //   where: { id: userId },
+  //   select: {
+  //     subscriptionPlan: true,
+  //     isSubscribed: true,
+  //     subscriptionEnd: true,
+  //     stripeSubscriptionId: true,
+      
+  //     userSubscriptions: {
+  //       select: {
+  //         id: true,
+  //         startDate: true,
+  //         endDate: true,
+  //         stripeSubscriptionId: true,
+  //         subscriptionOffer: {
+  //           select: {
+  //             id: true,
+  //             planType: true,
+  //             price: true,
+  //             duration: true,
+  //             description: true,
+  //           },
+  //         },
+  //       },
+  //       where: { paymentStatus: { in: [PaymentStatus.COMPLETED, PaymentStatus.CANCELLED, PaymentStatus.REFUNDED, PaymentStatus.EXPIRED] } },
+  //     },
+  //   },
+  // });
+
+    const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: {
-      subscriptionPlan: true,
-      isSubscribed: true,
-      subscriptionEnd: true,
-      stripeSubscriptionId: true,
+    include: {
+    
+      payment: {
+        where: {
+          status: PaymentStatus.COMPLETED,
+          productId: null, 
+          orderId: null,
+        },
+        orderBy: { createdAt: 'desc' },
+      },
+   
       userSubscriptions: {
-        select: {
-          id: true,
-          startDate: true,
-          endDate: true,
-          stripeSubscriptionId: true,
+        where: {
+          paymentStatus: {
+            in: [
+              PaymentStatus.COMPLETED,
+              PaymentStatus.CANCELLED,
+              PaymentStatus.REFUNDED,
+              PaymentStatus.EXPIRED,
+            ],
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 1, 
+        include: {
           subscriptionOffer: {
             select: {
               id: true,
@@ -400,10 +443,10 @@ const getTrainerSubscriptionPlanFromDb = async (userId: string) => {
             },
           },
         },
-        where: { paymentStatus: { in: [PaymentStatus.COMPLETED, PaymentStatus.CANCELLED, PaymentStatus.REFUNDED, PaymentStatus.EXPIRED] } },
       },
     },
   });
+
   if (!user) {
     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
   }
@@ -428,6 +471,14 @@ const getTrainerSubscriptionPlanFromDb = async (userId: string) => {
     duration: user.userSubscriptions[0]?.subscriptionOffer?.duration,
     price: user.userSubscriptions[0]?.subscriptionOffer?.price,
     description: user.userSubscriptions[0]?.subscriptionOffer?.description,
+    //new addition to include billing history in the subscription details response
+        billingHistory: user.payment.map(p => ({
+      id: p.id,
+      invoiceUrl: p.invoice,
+      amount: p.paymentAmount,
+      date: p.paymentDate,
+      status: p.status
+    }))
   };
 };
 
@@ -685,9 +736,10 @@ const getUserSubscriptionListFromDb = async (
         include: { 
           subscriptionOffer: true,
           subscriptionAdminOverrides: { orderBy: { createdAt: 'desc' }, take: 1 }
-        }
+        },
+
       },
-      // পেমেন্ট রেকর্ড আনার সময় productId এর ফিল্টার আরও ফ্লেক্সিবল করা হলো
+     
       payment: {
         where: {
           status: PaymentStatus.COMPLETED,
@@ -697,7 +749,7 @@ const getUserSubscriptionListFromDb = async (
           ]
         },
         orderBy: { createdAt: 'desc' },
-        take: 1
+        // take: 1
       },
       trainers: { select: { totalReferrals: true }, take: 1 }
     },
@@ -711,15 +763,14 @@ const getUserSubscriptionListFromDb = async (
     
     const basePrice = sub?.subscriptionOffer?.price || 0;
     const latestOverridePrice = sub?.subscriptionAdminOverrides?.[0]?.overridePrice;
-    
-    // 🛠️ নিখুঁত অ্যামাউন্ট লজিক (Fix for 0 values)
+  
     let finalAmount = 0;
 
     if (latestPayment && latestPayment.paymentAmount > 0) {
-      // ১. যদি পেমেন্ট টেবিলে ডাটা থাকে (সর্বোচ্চ অগ্রাধিকার)
+    
       finalAmount = latestPayment.paymentAmount;
     } else if (sub && sub.paymentStatus === PaymentStatus.COMPLETED) {
-      // ২. যদি পেমেন্ট টেবিলে ডাটা না থাকে কিন্তু সাবস্ক্রিপশন সাকসেসফুল থাকে (Fallback)
+
       finalAmount = latestOverridePrice ?? basePrice;
     }
 
@@ -733,9 +784,16 @@ const getUserSubscriptionListFromDb = async (
       paymentStatus: sub?.paymentStatus || 'NO_PLAN',
       subscriptionOffer: sub?.subscriptionOffer || defaultOffer,
       
-      // এখন আর ০ আসবে না যদি ইউজার সাবস্ক্রাইব করে থাকে
+   
       amount: Number(finalAmount.toFixed(2)), 
       originalPrice: Number(basePrice.toFixed(2)),
+
+       allInvoices: ((user as any).payment || []).map((p: any) => ({
+    invoiceUrl: p.invoice,
+    amount: p.paymentAmount,
+    date: p.paymentDate
+  })),
+
       isDiscounted: finalAmount < basePrice && basePrice > 0,
       
       subscriptionState: state,
@@ -750,13 +808,12 @@ const getUserSubscriptionListFromDb = async (
     };
   });
 
-  // স্ট্যাটাস ফিল্টারিং
+
   if (options.status) {
     const filterStatus = options.status.toLowerCase();
     formattedResult = formattedResult.filter(item => item.subscriptionState === filterStatus);
   }
 
-  // সর্টিং লজিক
   formattedResult.sort((a: any, b: any) => {
     let valA, valB;
     if (sortBy === 'amount') {
