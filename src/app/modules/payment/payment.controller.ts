@@ -1797,39 +1797,37 @@ case 'checkout.session.completed': {
 // }
 //v3
 
-
 case 'invoice.payment_succeeded': {
   const paidInvoice = event.data.object as any;
 
 
   let subscriptionId = paidInvoice.subscription;
 
- 
+
   if (!subscriptionId && paidInvoice.lines?.data?.length > 0) {
-    subscriptionId = paidInvoice.lines.data[0].subscription;
+    subscriptionId = paidInvoice.lines.data.find((line: any) => line.subscription)?.subscription;
   }
 
   const invoiceId = paidInvoice.id;
   const paymentIntentId = paidInvoice.payment_intent as string;
   const customerId = paidInvoice.customer;
 
-  
+
   if (!subscriptionId) {
-    console.log('⚠️ [SKIP] Invoice received but it is not linked to a subscription. Invoice ID:', invoiceId);
+    console.log(`⚠️ [SKIP] Invoice ID ${invoiceId} has no subscription ID linked.`);
     break;
   }
 
-  console.log('✅ Processing successful payment for subscription:', subscriptionId);
+  console.log('🚀 Processing Payment for Subscription:', subscriptionId);
 
   try {
- 
+
     const productOrder = await prisma.order.findFirst({
       where: { stripeSubscriptionId: subscriptionId },
       include: { user: true, product: true },
     });
 
     if (productOrder) {
-   
       const existingPayment = await prisma.payment.findFirst({
         where: { invoiceId: invoiceId },
       });
@@ -1850,7 +1848,7 @@ case 'invoice.payment_succeeded': {
           },
         });
 
-       
+  
         let nextDate = new Date();
         if (productOrder.invoiceFrequency === 'WEEKLY') nextDate.setDate(nextDate.getDate() + 7);
         else if (productOrder.invoiceFrequency === 'MONTHLY') nextDate.setMonth(nextDate.getMonth() + 1);
@@ -1859,10 +1857,10 @@ case 'invoice.payment_succeeded': {
           where: { id: productOrder.id },
           data: { nextBillingDate: nextDate, invoice: paidInvoice.hosted_invoice_url },
         });
-        console.log("💰 [SUCCESS] Order updated with new recurring payment!");
+        console.log("💰 Success: Member program renewed in DB.");
       }
     } 
-   
+ 
     else {
       const user = await prisma.user.findFirst({
         where: { stripeSubscriptionId: subscriptionId }
@@ -1885,12 +1883,23 @@ case 'invoice.payment_succeeded': {
               invoice: paidInvoice.hosted_invoice_url || '',
             },
           });
-          console.log("💎 [SUCCESS] Trainer platform subscription renewed!");
+
+        
+          const stripeSub: any = await stripe.subscriptions.retrieve(subscriptionId);
+          const newEndDate = new Date(stripeSub.current_period_end * 1000);
+
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { isSubscribed: true, subscriptionEnd: newEndDate },
+          });
+          console.log("💎 Success: Trainer Platform plan renewed in DB.");
         }
+      } else {
+        console.log("❌ Error: No User found in DB for subId:", subscriptionId);
       }
     }
   } catch (error) {
-    console.error('❌ Webhook processing error:', error);
+    console.error('❌ Webhook error:', error);
   }
   break;
 }
