@@ -1598,10 +1598,10 @@ case 'checkout.session.completed': {
 case 'invoice.payment_succeeded': {
   const paidInvoice = event.data.object as any;
   const invoiceId = paidInvoice.id;
-  const stripeCustomerId = paidInvoice.customer; // এটি কখনোই undefined হবে না
+  const stripeCustomerId = paidInvoice.customer; 
   const paymentIntentId = paidInvoice.payment_intent;
 
-  // ১. সব সম্ভাব্য জায়গা থেকে আইডি খোঁজা
+
   const subscriptionId = paidInvoice.subscription || paidInvoice.lines?.data?.[0]?.subscription;
   const metadata = {
     ...(paidInvoice.metadata || {}),
@@ -1612,14 +1612,13 @@ case 'invoice.payment_succeeded': {
   console.log(`📩 Processing Invoice: ${invoiceId} | Customer: ${stripeCustomerId}`);
 
   try {
-    // ২. ডুপ্লিকেট চেক
+  
     const existingPayment = await prisma.payment.findFirst({ where: { invoiceId } });
     if (existingPayment) {
       console.log(`ℹ️ Invoice ${invoiceId} already handled.`);
       break;
     }
 
-    // ৩. কাস্টমার আইডি দিয়ে ইউজারকে খুঁজে বের করা (সবচেয়ে সেফ মেথড)
     const user = await prisma.user.findFirst({
       where: { stripeCustomerId: stripeCustomerId },
       include: { trainers: true }
@@ -1630,7 +1629,7 @@ case 'invoice.payment_succeeded': {
       break;
     }
 
-    // ৪. চেক করা হচ্ছে এটা কি কোনো নির্দিষ্ট অর্ডারের (Product) পেমেন্ট কি না
+
     const productOrder = await prisma.order.findFirst({
       where: {
         OR: [
@@ -1641,7 +1640,7 @@ case 'invoice.payment_succeeded': {
     });
 
     if (productOrder) {
-      // সিনারিও এ: প্রোডাক্ট পারচেজ রিনিউয়াল
+
       await prisma.payment.create({
         data: {
           userId: user.id,
@@ -1668,7 +1667,7 @@ case 'invoice.payment_succeeded': {
       console.log(`✅ Member Product Renewed: ${user.email}`);
     } 
     else {
-      // সিনারিও বি: ট্রেইনারের নিজস্ব প্ল্যাটফর্ম ফি রিনিউয়াল
+  
       await prisma.payment.create({
         data: {
           userId: user.id,
