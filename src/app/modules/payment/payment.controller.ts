@@ -1598,58 +1598,65 @@ case 'checkout.session.completed': {
 case 'invoice.payment_succeeded': {
   const paidInvoice = event.data.object as any;
   const invoiceId = paidInvoice.id;
-  const customerId = paidInvoice.customer;
+  const stripeCustomerId = paidInvoice.customer; // এটি কখনোই undefined হবে না
   const paymentIntentId = paidInvoice.payment_intent;
 
-  // ১. মেটাডাটা এবং আইডি উদ্ধারের সবচেয়ে শক্তিশালী লজিক
+  // ১. সব সম্ভাব্য জায়গা থেকে আইডি খোঁজা
+  const subscriptionId = paidInvoice.subscription || paidInvoice.lines?.data?.[0]?.subscription;
   const metadata = {
     ...(paidInvoice.metadata || {}),
     ...(paidInvoice.subscription_details?.metadata || {}),
     ...(paidInvoice.lines?.data?.[0]?.metadata || {})
   };
 
-  const subscriptionId = paidInvoice.subscription || paidInvoice.lines?.data?.[0]?.subscription;
-  const metaUserId = metadata.userId;
-  const metaOrderId = metadata.orderId;
-
-  console.log(`📩 Processing Webhook | Invoice: ${invoiceId} | Sub: ${subscriptionId} | User: ${metaUserId}`);
+  console.log(`📩 Processing Invoice: ${invoiceId} | Customer: ${stripeCustomerId}`);
 
   try {
-    // ২. ডুপ্লিকেট চেক (যাতে একই ইনভয়েস দুবার সেভ না হয়)
+    // ২. ডুপ্লিকেট চেক
     const existingPayment = await prisma.payment.findFirst({ where: { invoiceId } });
     if (existingPayment) {
-      console.log(`ℹ️ [SKIP] Invoice ${invoiceId} already handled.`);
+      console.log(`ℹ️ Invoice ${invoiceId} already handled.`);
       break;
     }
 
-    // ৩. চেক করা হচ্ছে এটি কি কোনো প্রোডাক্টের অর্ডার (Member Purchase - Scenario A)
+    // ৩. কাস্টমার আইডি দিয়ে ইউজারকে খুঁজে বের করা (সবচেয়ে সেফ মেথড)
+    const user = await prisma.user.findFirst({
+      where: { stripeCustomerId: stripeCustomerId },
+      include: { trainers: true }
+    });
+
+    if (!user) {
+      console.log(`❌ User not found in DB for Stripe Customer: ${stripeCustomerId}`);
+      break;
+    }
+
+    // ৪. চেক করা হচ্ছে এটা কি কোনো নির্দিষ্ট অর্ডারের (Product) পেমেন্ট কি না
     const productOrder = await prisma.order.findFirst({
       where: {
         OR: [
-          { stripeSubscriptionId: subscriptionId || 'undefined' },
-          { id: metaOrderId || undefined }
+          { stripeSubscriptionId: subscriptionId || 'none' },
+          { id: metadata.orderId || undefined }
         ]
-      },
-      include: { product: true }
+      }
     });
 
     if (productOrder) {
+      // সিনারিও এ: প্রোডাক্ট পারচেজ রিনিউয়াল
       await prisma.payment.create({
         data: {
-          userId: productOrder.userId,
+          userId: user.id,
           orderId: productOrder.id,
           productId: productOrder.productId,
           paymentIntentId: paymentIntentId || `sub_pi_${invoiceId}`,
           invoiceId: invoiceId,
           stripeSubscriptionId: subscriptionId || null,
           paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0,
-          amountProvider: customerId || 'Stripe',
+          amountProvider: stripeCustomerId,
           status: PaymentStatus.COMPLETED,
           invoice: paidInvoice.hosted_invoice_url || '',
         },
       });
 
-      // মেম্বারের পরবর্তী বিলিং ডেট আপডেট
       let nextDate = new Date();
       if (productOrder.invoiceFrequency === 'WEEKLY') nextDate.setDate(nextDate.getDate() + 7);
       else if (productOrder.invoiceFrequency === 'MONTHLY') nextDate.setMonth(nextDate.getMonth() + 1);
@@ -1658,49 +1665,30 @@ case 'invoice.payment_succeeded': {
         where: { id: productOrder.id },
         data: { nextBillingDate: nextDate, invoice: paidInvoice.hosted_invoice_url },
       });
-      console.log(`✅ [SUCCESS] Member Order Renewed: ${productOrder.id}`);
+      console.log(`✅ Member Product Renewed: ${user.email}`);
     } 
-    
-    // ৪. যদি অর্ডার না হয়, তবে এটি ট্রেইনারের প্ল্যাটফর্ম ফি (Trainer Plan - Scenario B)
-    else if (metaUserId || subscriptionId) {
-      // ইউজারকে আইডি অথবা সাবস্ক্রিপশন আইডি দিয়ে খুঁজে বের করা
-      const user = await prisma.user.findFirst({
-        where: {
-          OR: [
-            { id: metaUserId || undefined },
-            { stripeSubscriptionId: subscriptionId || 'undefined' }
-          ]
-        }
+    else {
+      // সিনারিও বি: ট্রেইনারের নিজস্ব প্ল্যাটফর্ম ফি রিনিউয়াল
+      await prisma.payment.create({
+        data: {
+          userId: user.id,
+          stripeSubscriptionId: subscriptionId || user.stripeSubscriptionId || null,
+          invoiceId: invoiceId,
+          paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0,
+          amountProvider: stripeCustomerId,
+          status: PaymentStatus.COMPLETED,
+          invoice: paidInvoice.hosted_invoice_url || '',
+        },
       });
 
-      if (user) {
-        await prisma.payment.create({
-          data: {
-            userId: user.id,
-            stripeSubscriptionId: subscriptionId || user.stripeSubscriptionId || null,
-            invoiceId: invoiceId,
-            paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0,
-            amountProvider: customerId || 'Stripe',
-            status: PaymentStatus.COMPLETED,
-            invoice: paidInvoice.hosted_invoice_url || '',
-          },
-        });
-
-        // ট্রেইনারের মেয়াদের তারিখ স্ট্রাইপ থেকে এনে আপডেট করা
-        const stripeSub: any = await stripe.subscriptions.retrieve(subscriptionId);
-        const newEndDate = new Date(stripeSub.current_period_end * 1000);
-
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { isSubscribed: true, subscriptionEnd: newEndDate },
-        });
-        console.log(`✅ [SUCCESS] Trainer Plan Renewed for: ${user.email}`);
-      } else {
-        console.log(`⚠️ [FAILED] No User or Order found for Subscription: ${subscriptionId}`);
-      }
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { isSubscribed: true },
+      });
+      console.log(`✅ Trainer Platform Plan Renewed: ${user.email}`);
     }
   } catch (error: any) {
-    console.error('❌ Webhook Critical Error:', error.message);
+    console.error('❌ Webhook Error:', error.message);
   }
   break;
 }
