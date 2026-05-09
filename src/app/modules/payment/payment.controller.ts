@@ -1797,30 +1797,126 @@ case 'checkout.session.completed': {
 // }
 //v3
 
-case 'invoice.payment_succeeded': {
+// case 'invoice.payment_succeeded': {
+//   const paidInvoice = event.data.object as any;
+//   const invoiceId = paidInvoice.id;
+//   const paymentIntentId = paidInvoice.payment_intent;
+//   const customerId = paidInvoice.customer;
+
+
+//   const metadata = paidInvoice.metadata || paidInvoice.lines?.data?.[0]?.metadata || {};
+//   const metaUserId = metadata.userId;
+//   const metaSubscriptionOfferId = metadata.subscriptionOfferId;
+//   const subscriptionId = paidInvoice.subscription || paidInvoice.lines?.data?.[0]?.subscription;
+
+//   console.log(`📩 Webhook for Invoice: ${invoiceId}, User from Meta: ${metaUserId}`);
+
+//   try {
+
+//     const productOrder = await prisma.order.findFirst({
+//       where: {
+//         OR: [
+//           { stripeSubscriptionId: subscriptionId || 'none' },
+//           { id: metadata.orderId || 'none' }
+//         ]
+//       }
+//     });
+
+//     if (productOrder) {
+//       const existingPayment = await prisma.payment.findFirst({ where: { invoiceId } });
+
+//       if (!existingPayment) {
+//         await prisma.payment.create({
+//           data: {
+//             userId: productOrder.userId,
+//             orderId: productOrder.id,
+//             productId: productOrder.productId,
+//             paymentIntentId: paymentIntentId || `sub_pi_${invoiceId}`,
+//             invoiceId: invoiceId,
+//             stripeSubscriptionId: subscriptionId || null,
+//             paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0,
+//             amountProvider: customerId || 'Stripe',
+//             status: PaymentStatus.COMPLETED,
+//             invoice: paidInvoice.hosted_invoice_url || '',
+//           },
+//         });
+
+//         let nextDate = new Date();
+//         if (productOrder.invoiceFrequency === 'WEEKLY') nextDate.setDate(nextDate.getDate() + 7);
+//         else if (productOrder.invoiceFrequency === 'MONTHLY') nextDate.setMonth(nextDate.getMonth() + 1);
+
+//         await prisma.order.update({
+//           where: { id: productOrder.id },
+//           data: { nextBillingDate: nextDate, invoice: paidInvoice.hosted_invoice_url },
+//         });
+//         console.log(`✅ [Member Order] Saved for user: ${productOrder.userId}`);
+//       }
+//     } 
+
+//     else if (metaUserId) {
+
+//       const existingPlatformPayment = await prisma.payment.findFirst({ where: { invoiceId } });
+
+//       if (!existingPlatformPayment) {
+//         await prisma.payment.create({
+//           data: {
+//             userId: metaUserId,
+//             stripeSubscriptionId: subscriptionId || null,
+//             invoiceId: invoiceId,
+//             paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0,
+//             amountProvider: customerId || 'Stripe',
+//             status: PaymentStatus.COMPLETED,
+//             invoice: paidInvoice.hosted_invoice_url || '',
+//           },
+//         });
+
+
+//         await prisma.user.update({
+//           where: { id: metaUserId },
+//           data: { 
+//             isSubscribed: true,
+   
+//             ...(subscriptionId && { stripeSubscriptionId: subscriptionId })
+//           },
+//         });
+//         console.log(`✅ [Trainer Plan] Saved successfully using Metadata userId: ${metaUserId}`);
+//       }
+//     } else {
+//       console.log(`⚠️ [SKIP] No productOrder or metaUserId found for Invoice ${invoiceId}`);
+//     }
+//   } catch (error: any) {
+//     console.error('❌ Webhook Critical Error:', error.message);
+//   }
+//   break;
+// }
+   //v4 
+   case 'invoice.payment_succeeded': {
   const paidInvoice = event.data.object as any;
   const invoiceId = paidInvoice.id;
-  const paymentIntentId = paidInvoice.payment_intent;
   const customerId = paidInvoice.customer;
+  const paymentIntentId = paidInvoice.payment_intent;
 
 
-  const metadata = paidInvoice.metadata || paidInvoice.lines?.data?.[0]?.metadata || {};
+  const metadata = {
+    ...(paidInvoice.metadata || {}),
+    ...(paidInvoice.subscription_details?.metadata || {}),
+    ...(paidInvoice.lines?.data?.[0]?.metadata || {})
+  };
+
   const metaUserId = metadata.userId;
-  const metaSubscriptionOfferId = metadata.subscriptionOfferId;
   const subscriptionId = paidInvoice.subscription || paidInvoice.lines?.data?.[0]?.subscription;
 
-  console.log(`📩 Webhook for Invoice: ${invoiceId}, User from Meta: ${metaUserId}`);
+  console.log(`📩 Processing Invoice: ${invoiceId} | User: ${metaUserId} | Sub: ${subscriptionId}`);
 
   try {
 
-    const productOrder = await prisma.order.findFirst({
-      where: {
-        OR: [
-          { stripeSubscriptionId: subscriptionId || 'none' },
-          { id: metadata.orderId || 'none' }
-        ]
-      }
-    });
+    let productOrder = null;
+    if (subscriptionId) {
+      productOrder = await prisma.order.findFirst({
+        where: { stripeSubscriptionId: subscriptionId },
+        include: { user: true }
+      });
+    }
 
     if (productOrder) {
       const existingPayment = await prisma.payment.findFirst({ where: { invoiceId } });
@@ -1849,12 +1945,11 @@ case 'invoice.payment_succeeded': {
           where: { id: productOrder.id },
           data: { nextBillingDate: nextDate, invoice: paidInvoice.hosted_invoice_url },
         });
-        console.log(`✅ [Member Order] Saved for user: ${productOrder.userId}`);
+        console.log(`✅ Member Order Renewed: ${productOrder.id}`);
       }
     } 
 
     else if (metaUserId) {
-
       const existingPlatformPayment = await prisma.payment.findFirst({ where: { invoiceId } });
 
       if (!existingPlatformPayment) {
@@ -1870,26 +1965,22 @@ case 'invoice.payment_succeeded': {
           },
         });
 
-
+      
         await prisma.user.update({
           where: { id: metaUserId },
           data: { 
             isSubscribed: true,
-   
             ...(subscriptionId && { stripeSubscriptionId: subscriptionId })
           },
         });
-        console.log(`✅ [Trainer Plan] Saved successfully using Metadata userId: ${metaUserId}`);
+        console.log(`✅ Trainer Plan Renewed for User: ${metaUserId}`);
       }
-    } else {
-      console.log(`⚠️ [SKIP] No productOrder or metaUserId found for Invoice ${invoiceId}`);
     }
   } catch (error: any) {
     console.error('❌ Webhook Critical Error:', error.message);
   }
   break;
 }
-    
 
     case 'invoice.payment_failed': {
       const invoice = event.data.object as any;
