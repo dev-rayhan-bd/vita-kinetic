@@ -74,7 +74,7 @@ router.delete(
 
 router.post(
   '/create-portal-session',
-  auth(UserRoleEnum.TRAINER),
+  auth(UserRoleEnum.TRAINER,UserRoleEnum.MEMBER), 
   userSubscriptionController.createPortalSession
 );
 

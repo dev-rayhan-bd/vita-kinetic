@@ -754,20 +754,15 @@ const getAllCommentsByPostIdFromDb = async (
   };
 };
 
+
+
+
 const getTrainerPostsFromDb = async (
-  // userId: string,
   trainerId: string,
   options: ISearchAndFilterOptions,
 ) => {
-  const {
-    limit: rawLimit = 10,
-    offset: rawOffset = 0,
-    sortBy = 'createdAt',
-    sortOrder = 'desc',
-  } = options;
 
-  const limit = Number(rawLimit);
-  const offset = Number(rawOffset);
+  const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
 
   const result = await prisma.post.findMany({
     where: {
@@ -795,23 +790,18 @@ const getTrainerPostsFromDb = async (
         },
       },
     },
+
     orderBy: {
-      [sortBy]: sortOrder,
+      [sortBy]: sortOrder, 
     },
     take: limit,
-    skip: offset,
+    skip: skip,
   });
 
-  if (result.length === 0) {
-    return { message: 'No posts found', data: [] };
-  }
-
-  // Get total count for pagination
+  
   const total = await prisma.post.count({
     where: {
-      user: {
-        role: UserRoleEnum.TRAINER,
-      },
+      userId: trainerId,
       isPublished: true,
     },
   });
@@ -820,14 +810,27 @@ const getTrainerPostsFromDb = async (
     data: result,
     pagination: {
       limit,
-      page: Math.floor(offset / limit) + 1,
+      page,
       total,
       totalPages: Math.ceil(total / limit),
-      hasNextPage: offset + limit < total,
-      hasPrevPage: offset > 0,
+      hasNextPage: skip + limit < total,
+      hasPrevPage: page > 1,
     },
   };
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 const getAMyPostByIdFromDb = async (userId: string, postId: string) => {
   const result = await prisma.post.findFirst({

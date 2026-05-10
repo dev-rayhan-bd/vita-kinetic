@@ -33,7 +33,7 @@ const auth = (...roles: string[]) => {
       });
 
       if (!user) {
-        throw new AppError(httpStatus.UNAUTHORIZED, 'You are not authorized!');
+        throw new AppError(httpStatus.UNAUTHORIZED, 'You need to sign in first to continue.');
       }
       if (user.status !== UserStatus.ACTIVE) {
         throw new AppError(
