@@ -6,6 +6,7 @@ import emailSender from '../../utils/emailSender';
 import { calculatePagination, formatPaginationResponse, getPaginationQuery } from '../../utils/pagination';
 
 import { ISearchAndFilterOptions } from '../../interface/pagination.type';
+import { notificationService } from '../notification/notification.service';
 
 type CreateSupportPayload = {
   type: MessageType;
@@ -357,41 +358,6 @@ const updateSupportIntoDb = async (
       );
     }
 
-    //extract username from email
-    // const username = findExisting.userName || findExisting.userEmail?.split('@')[0];
-
-    // await emailSender(
-    //   'SpareDoc - Support',
-    //   findExisting.userEmail!,
-    //   `<div style="font-family: Arial, sans-serif; color: #333; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
-    //     <table width="100%" style="border-collapse: collapse;">
-    //     <tr>
-    //       <td style="background-color: #F56100; padding: 20px; text-align: center; color: #000000; border-radius: 10px 10px 0 0;">
-    //         <h2 style="margin: 0; font-size: 24px;">Support from SpareDoc</h2>
-    //       </td>
-    //     </tr>
-    //     <tr>
-    //       <td style="padding: 20px;">
-    //         <p style="font-size: 16px; margin: 0;">Hello <strong>${
-    //           username
-    //         }</strong>,</p>
-    //         <p style="font-size: 16px;">Your message: ${findExisting.message}</p>
-    //         <div style="text-align: center; margin: 20px 0;">
-    //           <p style="font-size: 18px;" >${data.message}</p>
-    //         </div>
-    //         <p style="font-size: 14px; color: #555;">If you did not request this support, please ignore this email. No further action is needed.</p>
-    //         <p style="font-size: 16px; margin-top: 20px;">Thank you,<br>SpareDoc Team</p>
-    //       </td>
-    //     </tr>
-    //     <tr>
-    //       <td style="background-color: #f5f5f5; padding: 15px; text-align: center; font-size: 12px; color: #888; border-radius: 0 0 10px 10px;">
-    //         <p style="margin: 0;">&copy; ${new Date().getFullYear()} SpareDoc Team. All rights reserved.</p>
-    //       </td>
-    //     </tr>
-    //     </table>
-    //   </div>
-    //     `,
-    // );
 
     const result = await tx.support.update({
       where: {
@@ -415,7 +381,15 @@ const updateSupportIntoDb = async (
     if (!updateReply) {
       throw new AppError(httpStatus.BAD_REQUEST, 'reply not created');
     }
-
+    // Send notification to user about ticket update
+   if (findExisting.userId) {
+      await notificationService.sendNotification(
+        'Support Ticket Updated', 
+        `Your support ticket has been answered and closed. Message: ${data.message.substring(0, 50)}...`, 
+        findExisting.userId, 
+        JSON.stringify({ type: 'SUPPORT_TICKET', supportId: supportId }) 
+      );
+    }
     return {
       id: result.id,
       type: result.type,
