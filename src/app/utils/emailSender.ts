@@ -14,18 +14,23 @@ const emailSender = async (subject: string, email: string, html: string) => {
       rejectUnauthorized: false,
     },
   });
- const logoUrl = "https://i.ibb.co.com/Kpm451ky/logo.png"; 
 
  
-const brandedHtml = html.replace(
-  '</table>', 
-  `<tr>
-    <td style="padding: 20px 0 10px 0; text-align: center;">
-      <img src="${logoUrl}" alt="VitaKinetic Logo" style="width: 80px; max-width: 80px; height: auto; display: inline-block; outline: none; border: none; text-decoration: none;">
-    </td>
-  </tr>
-  </table>`
-);
+  const logoUrl = "https://res.cloudinary.com/da1uxchgo/image/upload/v1778401805/Mask_group_bqgdpl.png"; 
+
+  const logoHtml = `
+    <div style="text-align: center; margin-top: 20px; padding-bottom: 20px;">
+      <img src="${logoUrl}" alt="VitaKinetic Logo" style="width: 50px; height: auto; display: inline-block; outline: none; border: none; text-decoration: none;">
+    </div>
+  `;
+
+
+  const brandedHtml = `
+    <div style="background-color: #f9f9f9; padding: 20px 0; font-family: Arial, sans-serif;">
+      ${html}
+      ${logoHtml}
+    </div>
+  `;
 
   const info = await transporter.sendMail({
     from: '"VitaKinetic" <no-reply@vitakinetic.com>',
@@ -34,7 +39,7 @@ const brandedHtml = html.replace(
     html: brandedHtml,
   });
 
-  //  console.log("Message sent: %s", info.messageId);
+  console.log("Email sent successfully to:", email);
 };
 
 export default emailSender;
