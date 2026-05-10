@@ -12,6 +12,7 @@ import httpStatus from 'http-status';
 import { ISearchAndFilterOptions } from '../../interface/pagination.type';
 import { stat } from 'node:fs';
 import { image } from 'pdfkit';
+import { calculatePagination, formatPaginationResponse } from '../../utils/pagination';
 
 // Haversine formula to calculate distance between two coordinates
 const calculateDistance = (
@@ -1011,170 +1012,160 @@ const getTrainerEarningsFromDb = async (
   };
 };
 
-const getTrainerRecentTransactionsFromDb = async (trainerId: string) => {
-  const transactions = await (prisma as any).order.findMany({
-    where: {
-      trainerId,
-      paymentStatus: PaymentStatus.COMPLETED,
-      status: OrderStatus.COMPLETED,
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
-    take: 10,
-    select: {
-      id: true,
-      totalPrice: true,
-      createdAt: true,
-      user: {
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          image: true,
-        },
-      },
-      product: {
-        select: {
-          id: true,
-          productName: true,
-        },
-      },
-    },
-  });
-
-  // Format transactions
-  const formattedTransactions = transactions.map(
-    (tx: (typeof transactions)[0]) => ({
-      id: tx.id,
-      totalPrice: Number(tx.totalPrice.toFixed(2)),
-      createdAt: tx.createdAt,
-      customer: {
-        id: tx.user.id,
-        fullName: tx.user.fullName,
-        email: tx.user.email,
-        image: tx.user.image,
-      },
-      product: {
-        id: tx.product.id,
-        productName: tx.product.productName,
-      },
-    }),
-  );
-
-  return formattedTransactions;
-};
-
-
-// const getTrainerDashboardFromDb = async (trainerId: string) => {
-//   // 1. Get Live Active Clients count from the Order table
-//   // This ensures the number matches the "Clients" page exactly.
-//   const activeClientsCount = await prisma.order.count({
+// const getTrainerRecentTransactionsFromDb = async (trainerId: string) => {
+//   const transactions = await (prisma as any).order.findMany({
 //     where: {
-//       trainerId: trainerId,
-//       currentState: 'ACTIVE', // Current active members
-//       status: 'COMPLETED',    // Paid orders only
+//       trainerId,
+//       paymentStatus: PaymentStatus.COMPLETED,
+//       status: OrderStatus.COMPLETED,
 //     },
-//   });
-
-//   // 2. Get ONLY ACTIVE products to calculate Capacity and Workload
-//   const activeProducts = await prisma.product.findMany({
-//     where: {
-//       userId: trainerId,
-//       isActive: true,               // Admin approved
-//       status: ProductStatus.ACTIVE, // Trainer enabled
+//     orderBy: {
+//       createdAt: 'desc',
 //     },
+//     take: 10,
 //     select: {
-//       capacity: true,
-//       hoursPerWeek: true,
+//       id: true,
+//       totalPrice: true,
+//       createdAt: true,
+//       user: {
+//         select: {
+//           id: true,
+//           fullName: true,
+//           email: true,
+//           image: true,
+//         },
+//       },
+//       product: {
+//         select: {
+//           id: true,
+//           productName: true,
+//         },
+//       },
 //     },
 //   });
 
-//   // 3. Calculate Capacity and total Hours Per Week
-//   const totalCapacity = activeProducts.reduce(
-//     (sum, p) => sum + (p.capacity || 0),
-//     0
+//   // Format transactions
+//   const formattedTransactions = transactions.map(
+//     (tx: (typeof transactions)[0]) => ({
+//       id: tx.id,
+//       totalPrice: Number(tx.totalPrice.toFixed(2)),
+//       createdAt: tx.createdAt,
+//       customer: {
+//         id: tx.user.id,
+//         fullName: tx.user.fullName,
+//         email: tx.user.email,
+//         image: tx.user.image,
+//       },
+//       product: {
+//         id: tx.product.id,
+//         productName: tx.product.productName,
+//       },
+//     }),
 //   );
 
-//   const totalHoursPerWeek = activeProducts.reduce(
-//     (sum, p) => sum + (p.hoursPerWeek || 0),
-//     0
-//   );
-
-//   const spotsRemaining = Math.max(0, totalCapacity - activeClientsCount);
-
-//   // 4. Revenue Calculation (Current Month vs Last Month)
-//   const now = new Date();
-//   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-//   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-//   const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-//   const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-//   const [thisMonthOrders, lastMonthOrders] = await Promise.all([
-//     prisma.order.findMany({
-//       where: {
-//         trainerId,
-//         paymentStatus: PaymentStatus.COMPLETED,
-//         status: OrderStatus.COMPLETED,
-//         createdAt: { gte: startOfMonth, lt: endOfMonth },
-//       },
-//       select: { totalPrice: true },
-//     }),
-//     prisma.order.findMany({
-//       where: {
-//         trainerId,
-//         paymentStatus: PaymentStatus.COMPLETED,
-//         status: OrderStatus.COMPLETED,
-//         createdAt: { gte: startOfLastMonth, lt: endOfLastMonth },
-//       },
-//       select: { totalPrice: true },
-//     }),
-//   ]);
-
-//   const thisMonthRevenue = thisMonthOrders.reduce((sum, o) => sum + (o.totalPrice || 0), 0);
-//   const lastMonthRevenue = lastMonthOrders.reduce((sum, o) => sum + (o.totalPrice || 0), 0);
-
-//   const revenueChangePercent = lastMonthRevenue > 0
-//     ? ((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100
-//     : thisMonthRevenue > 0 ? 100 : 0;
-
-//   // 5. Fetch Trainer's Global Rating Info
-//   const trainerData = await prisma.trainer.findUnique({
-//     where: { userId: trainerId },
-//     select: { avgRating: true, ratingCount: true },
-//   });
-
-//   // 6. Return the finalized dashboard object
-//   return {
-//     activeClients: {
-//       current: activeClientsCount, // Michael wants only the number (e.g., 13)
-//       total: totalCapacity,
-//       spotsRemaining: spotsRemaining,
-//       message: `${activeClientsCount} Active Clients`,
-//     },
-//     thisMonthRevenue: {
-//       amount: Number(thisMonthRevenue.toFixed(2)),
-//       changePercent: Number(revenueChangePercent.toFixed(2)),
-//       message: `$${thisMonthRevenue.toFixed(2)} (${revenueChangePercent >= 0 ? '+' : ''}${revenueChangePercent.toFixed(0)}% from last month)`,
-//     },
-//     averageRating: {
-//       rating: trainerData?.avgRating || 0,
-//       totalReviews: trainerData?.ratingCount || 0,
-//       message: `${trainerData?.avgRating?.toFixed(1) || '0.0'} based on ${trainerData?.ratingCount || 0} reviews`,
-//     },
-//     productsSold: {
-//       soldThisMonth: thisMonthOrders.length,
-//       totalActiveProducts: activeProducts.length,
-//       message: `${thisMonthOrders.length} sold this month`,
-//     },
-//     hoursPerWeek: {
-//       total: totalHoursPerWeek,
-//       message: `${totalHoursPerWeek} total hours per week from active products`,
-//     },
-//   };
+//   return formattedTransactions;
 // };
+// src/app/modules/trainers/trainers.service.ts
+
+// src/app/modules/trainers/trainers.service.ts
+
+const getTrainerRecentTransactionsFromDb = async (
+  trainerId: string, 
+  options: ISearchAndFilterOptions
+) => {
+  const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
 
 
+  const whereConditions: any = {
+    trainerId,
+    paymentStatus: PaymentStatus.COMPLETED,
+    status: OrderStatus.COMPLETED,
+  };
+
+  
+  if (options.searchTerm) {
+    whereConditions.user = {
+      OR: [
+        { fullName: { contains: options.searchTerm, mode: 'insensitive' } },
+        { email: { contains: options.searchTerm, mode: 'insensitive' } },
+      ],
+    };
+  }
+
+ 
+  if (options.startDate || options.endDate) {
+    whereConditions.createdAt = {
+      ...(options.startDate && { gte: new Date(options.startDate) }),
+      ...(options.endDate && { lte: new Date(options.endDate) }),
+    };
+  }
+
+ 
+  const [transactions, total] = await prisma.$transaction([
+    prisma.order.findMany({
+      where: whereConditions,
+      skip,
+      take: limit,
+      include: {
+        user: { select: { id: true, fullName: true, email: true, image: true } },
+        product: { select: { id: true, productName: true } },
+        payments: {
+          where: { status: PaymentStatus.COMPLETED },
+          orderBy: { paymentDate: 'desc' },
+          take: 1
+        }
+      },
+      orderBy: { [sortBy]: sortOrder },
+    }),
+    prisma.order.count({ where: whereConditions }),
+  ]);
+
+  const now = new Date();
+
+
+
+
+const formattedData = transactions.map((order) => {
+  // ১. Weeks Remaining
+  const startDate = new Date(order.createdAt);
+  const durationInDays = (order.durationWeeks || 0) * 7;
+  const endDate = new Date(startDate);
+  endDate.setDate(startDate.getDate() + durationInDays);
+
+  const diffInMs = endDate.getTime() - now.getTime();
+  const diffInDays = diffInMs / (1000 * 60 * 60 * 24);
+  const weeksRemaining = Math.max(0, Math.ceil(diffInDays / 7));
+
+  const latestPayment = (order as any).payments?.[0];
+
+
+  const displayInvoiceNo = latestPayment?.invoiceId ? latestPayment.invoiceId : "N/A";
+
+  return {
+    id: order.id,
+    totalPrice: Number(order.totalPrice.toFixed(2)),
+    createdAt: order.createdAt,
+    
+  
+    invoiceNo: displayInvoiceNo, 
+    
+    weeksRemaining: weeksRemaining,
+    invoiceUrl: latestPayment?.invoice || order.invoice || "#",
+    customer: {
+      id: order.user?.id,
+      name: order.user?.fullName,
+      email: order.user?.email,
+      image: order.user?.image,
+    },
+    product: {
+      id: order.product?.id,
+      name: order.product?.productName,
+    },
+  };
+});
+
+  return formatPaginationResponse(formattedData, total, page, limit);
+};
 
 const getTrainerDashboardFromDb = async (trainerId: string) => {
   // 1. Correct Active Clients Count (Live from Orders)

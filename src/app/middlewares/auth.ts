@@ -14,7 +14,7 @@ const auth = (...roles: string[]) => {
       const token = req.headers.authorization;
 
       if (!token) {
-        throw new AppError(httpStatus.UNAUTHORIZED, 'You are not authorized!');
+        throw new AppError(httpStatus.UNAUTHORIZED, 'You need to sign in first to continue.');
       }
 
       const verifyUserToken = verifyToken(

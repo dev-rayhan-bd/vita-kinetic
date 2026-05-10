@@ -861,6 +861,201 @@ const createTrainerReplyIntoDb = async (
 
 // ==================== COMMON REVIEW OPERATIONS ====================
 
+// const updateReviewIntoDb = async (
+//   userId: string,
+//   reviewId: string,
+//   data: {
+//     rating?: number;
+//     comment?: string;
+//   },
+// ) => {
+//   const existingReview = await prisma.review.findUnique({
+//     where: {
+//       id: reviewId,
+//     },
+//   });
+//   if (!existingReview) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'Review not found');
+//   }
+//   if (existingReview.userId !== userId) {
+//     throw new AppError(
+//       httpStatus.FORBIDDEN,
+//       'You can only update your own reviews',
+//     );
+//   }
+
+//   const result = await prisma.review.update({
+//     where: {
+//       id: reviewId,
+//     },
+//     data: {
+//       ...data,
+//     },
+//   });
+
+//   // Update aggregated ratings based on review type
+//   if (result.productId && result.type === ReviewType.PRODUCT) {
+//     // Update product rating
+//     const productReviews = await prisma.review.aggregate({
+//       where: { productId: result.productId, type: ReviewType.PRODUCT },
+//       _avg: { rating: true },
+//       _count: { rating: true },
+//     });
+
+//     const product = await prisma.product.update({
+//       where: { id: result.productId },
+//       data: {
+//         avgRating: parseFloat((productReviews._avg?.rating ?? 0).toFixed(2)),
+//         ratingCount: productReviews._count.rating,
+//       },
+//     });
+
+//     // Update trainer rating (since product review is also trainer review)
+//     const trainerProducts = await prisma.product.findMany({
+//       where: { userId: product.userId },
+//       select: { id: true },
+//     });
+
+//     const trainerProductIds = trainerProducts.map(p => p.id);
+
+//     const trainerReviews = await prisma.review.aggregate({
+//       where: {
+//         productId: { in: trainerProductIds },
+//         type: ReviewType.PRODUCT,
+//       },
+//       _avg: { rating: true },
+//       _count: { rating: true },
+//     });
+
+//     await prisma.trainer.update({
+//       where: { userId: product.userId },
+//       data: {
+//         avgRating: parseFloat((trainerReviews._avg?.rating ?? 0).toFixed(2)),
+//         ratingCount: trainerReviews._count.rating,
+//       },
+//     });
+//   }
+
+//   return result;
+// };
+
+// const deleteReviewItemFromDb = async (userId: string, reviewId: string) => {
+//   const existingReview = await prisma.review.findUnique({
+//     where: {
+//       id: reviewId,
+//     },
+//   });
+//   if (!existingReview) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'Review not found');
+//   }
+//   if (existingReview.userId !== userId) {
+//     throw new AppError(
+//       httpStatus.FORBIDDEN,
+//       'You can only delete your own reviews',
+//     );
+//   }
+
+//   const deletedItem = await prisma.review.delete({
+//     where: {
+//       id: reviewId,
+//     },
+//   });
+
+//   // Update aggregated ratings based on review type
+//   if (deletedItem.productId && deletedItem.type === ReviewType.PRODUCT) {
+//     // Update product rating
+//     const productReviews = await prisma.review.aggregate({
+//       where: { productId: deletedItem.productId, type: ReviewType.PRODUCT },
+//       _avg: { rating: true },
+//       _count: { rating: true },
+//     });
+
+//     const product = await prisma.product.findUnique({
+//       where: { id: deletedItem.productId },
+//     });
+
+//     if (product) {
+//       await prisma.product.update({
+//         where: { id: deletedItem.productId },
+//         data: {
+//           avgRating: parseFloat((productReviews._avg?.rating ?? 0).toFixed(2)),
+//           ratingCount: productReviews._count.rating,
+//         },
+//       });
+
+//       // Update trainer rating (since product review is also trainer review)
+//       const trainerProducts = await prisma.product.findMany({
+//         where: { userId: product.userId },
+//         select: { id: true },
+//       });
+
+//       const trainerProductIds = trainerProducts.map(p => p.id);
+
+//       const trainerReviews = await prisma.review.aggregate({
+//         where: {
+//           productId: { in: trainerProductIds },
+//           type: ReviewType.PRODUCT,
+//         },
+//         _avg: { rating: true },
+//         _count: { rating: true },
+//       });
+
+//       await prisma.trainer.update({
+//         where: { userId: product.userId },
+//         data: {
+//           avgRating: parseFloat((trainerReviews._avg?.rating ?? 0).toFixed(2)),
+//           ratingCount: trainerReviews._count.rating,
+//         },
+//       });
+//     }
+//   }
+
+//   return deletedItem;
+// };
+
+const syncReviewStats = async (productId: string) => {
+
+  const productStats = await prisma.review.aggregate({
+    where: { productId, type: ReviewType.PRODUCT },
+    _avg: { rating: true },
+    _count: { rating: true },
+  });
+
+
+  const updatedProduct = await prisma.product.update({
+    where: { id: productId },
+    data: {
+      avgRating: parseFloat((productStats._avg?.rating ?? 0).toFixed(2)),
+      ratingCount: productStats._count.rating,
+    },
+  });
+
+
+  const trainerProducts = await prisma.product.findMany({
+    where: { userId: updatedProduct.userId },
+    select: { id: true },
+  });
+  const trainerProductIds = trainerProducts.map((p) => p.id);
+
+  const trainerStats = await prisma.review.aggregate({
+    where: {
+      productId: { in: trainerProductIds },
+      type: ReviewType.PRODUCT,
+    },
+    _avg: { rating: true },
+    _count: { rating: true },
+  });
+
+
+  await prisma.trainer.update({
+    where: { userId: updatedProduct.userId },
+    data: {
+      avgRating: parseFloat((trainerStats._avg?.rating ?? 0).toFixed(2)),
+      ratingCount: trainerStats._count.rating,
+    },
+  });
+};
+
 const updateReviewIntoDb = async (
   userId: string,
   reviewId: string,
@@ -870,70 +1065,26 @@ const updateReviewIntoDb = async (
   },
 ) => {
   const existingReview = await prisma.review.findUnique({
-    where: {
-      id: reviewId,
-    },
+    where: { id: reviewId },
   });
+
   if (!existingReview) {
     throw new AppError(httpStatus.NOT_FOUND, 'Review not found');
   }
+
+  // মালিকানা যাচাই
   if (existingReview.userId !== userId) {
-    throw new AppError(
-      httpStatus.FORBIDDEN,
-      'You can only update your own reviews',
-    );
+    throw new AppError(httpStatus.FORBIDDEN, 'You can only update your own reviews');
   }
 
   const result = await prisma.review.update({
-    where: {
-      id: reviewId,
-    },
-    data: {
-      ...data,
-    },
+    where: { id: reviewId },
+    data: { ...data },
   });
 
-  // Update aggregated ratings based on review type
+  // যদি এটি প্রোডাক্ট রিভিউ হয়, তবে স্ট্যাটাস সিঙ্ক করা
   if (result.productId && result.type === ReviewType.PRODUCT) {
-    // Update product rating
-    const productReviews = await prisma.review.aggregate({
-      where: { productId: result.productId, type: ReviewType.PRODUCT },
-      _avg: { rating: true },
-      _count: { rating: true },
-    });
-
-    const product = await prisma.product.update({
-      where: { id: result.productId },
-      data: {
-        avgRating: parseFloat((productReviews._avg?.rating ?? 0).toFixed(2)),
-        ratingCount: productReviews._count.rating,
-      },
-    });
-
-    // Update trainer rating (since product review is also trainer review)
-    const trainerProducts = await prisma.product.findMany({
-      where: { userId: product.userId },
-      select: { id: true },
-    });
-
-    const trainerProductIds = trainerProducts.map(p => p.id);
-
-    const trainerReviews = await prisma.review.aggregate({
-      where: {
-        productId: { in: trainerProductIds },
-        type: ReviewType.PRODUCT,
-      },
-      _avg: { rating: true },
-      _count: { rating: true },
-    });
-
-    await prisma.trainer.update({
-      where: { userId: product.userId },
-      data: {
-        avgRating: parseFloat((trainerReviews._avg?.rating ?? 0).toFixed(2)),
-        ratingCount: trainerReviews._count.rating,
-      },
-    });
+    await syncReviewStats(result.productId);
   }
 
   return result;
@@ -941,77 +1092,35 @@ const updateReviewIntoDb = async (
 
 const deleteReviewItemFromDb = async (userId: string, reviewId: string) => {
   const existingReview = await prisma.review.findUnique({
-    where: {
-      id: reviewId,
-    },
+    where: { id: reviewId },
   });
+
   if (!existingReview) {
     throw new AppError(httpStatus.NOT_FOUND, 'Review not found');
   }
+
+  // মালিকানা যাচাই
   if (existingReview.userId !== userId) {
-    throw new AppError(
-      httpStatus.FORBIDDEN,
-      'You can only delete your own reviews',
-    );
+    throw new AppError(httpStatus.FORBIDDEN, 'You can only delete your own reviews');
   }
 
   const deletedItem = await prisma.review.delete({
-    where: {
-      id: reviewId,
-    },
+    where: { id: reviewId },
   });
 
-  // Update aggregated ratings based on review type
+  // যদি এটি প্রোডাক্ট রিভিউ হয়, তবে ডিলিট করার পর ক্যালকুলেশন সিঙ্ক করা
   if (deletedItem.productId && deletedItem.type === ReviewType.PRODUCT) {
-    // Update product rating
-    const productReviews = await prisma.review.aggregate({
-      where: { productId: deletedItem.productId, type: ReviewType.PRODUCT },
-      _avg: { rating: true },
-      _count: { rating: true },
-    });
-
-    const product = await prisma.product.findUnique({
-      where: { id: deletedItem.productId },
-    });
-
-    if (product) {
-      await prisma.product.update({
-        where: { id: deletedItem.productId },
-        data: {
-          avgRating: parseFloat((productReviews._avg?.rating ?? 0).toFixed(2)),
-          ratingCount: productReviews._count.rating,
-        },
-      });
-
-      // Update trainer rating (since product review is also trainer review)
-      const trainerProducts = await prisma.product.findMany({
-        where: { userId: product.userId },
-        select: { id: true },
-      });
-
-      const trainerProductIds = trainerProducts.map(p => p.id);
-
-      const trainerReviews = await prisma.review.aggregate({
-        where: {
-          productId: { in: trainerProductIds },
-          type: ReviewType.PRODUCT,
-        },
-        _avg: { rating: true },
-        _count: { rating: true },
-      });
-
-      await prisma.trainer.update({
-        where: { userId: product.userId },
-        data: {
-          avgRating: parseFloat((trainerReviews._avg?.rating ?? 0).toFixed(2)),
-          ratingCount: trainerReviews._count.rating,
-        },
-      });
-    }
+    await syncReviewStats(deletedItem.productId);
   }
 
   return deletedItem;
 };
+
+
+
+
+
+
 
 const deleteSystemReviewItemFromDb = async (reviewId: string) => {
   const existingReview = await prisma.review.findUnique({
@@ -1036,12 +1145,15 @@ const deleteSystemReviewItemFromDb = async (reviewId: string) => {
   return deletedItem;
 };
 
+
+
+
 export const reviewService = {
   // Product Reviews (also reviews the trainer who created the product)
   createProductReviewIntoDb,
   getProductReviewListFromDb,
   getTrainerReviewListFromDb,
-
+ 
   // System Reviews
   createSystemReviewIntoDb,
   createSystemReviewIntoDbForTrainer,

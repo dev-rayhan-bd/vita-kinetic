@@ -45,17 +45,22 @@ const getTrainerEarnings = catchAsync(async (req, res) => {
   });
 });
 
+
 const getTrainerRecentTransactions = catchAsync(async (req, res) => {
   const user = req.user as any;
-  const result = await trainersService.getTrainerRecentTransactionsFromDb(user.id);
+  const result = await trainersService.getTrainerRecentTransactionsFromDb(
+    user.id, 
+    req.query as ISearchAndFilterOptions
+  );
+  
   sendResponse(res, {
     statusCode: httpStatus.OK,
     success: true,
     message: 'Trainer recent transactions retrieved successfully',
-    data: result,
+    data: result.data,
+    meta: result.meta, 
   });
 });
-
 const getTrainerDashboard = catchAsync(async (req, res) => {
   const user = req.user as any;
   const result = await trainersService.getTrainerDashboardFromDb(user.id);
