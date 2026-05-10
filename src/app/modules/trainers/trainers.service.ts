@@ -34,26 +34,292 @@ const calculateDistance = (
   return distance;
 };
 
+// const getTrainersListFromDb = async (
+//   // userId: string,
+//   options: ISearchAndFilterOptions,
+// ) => {
+//   const limit = Number(options?.limit || 10);
+//   const offset = options?.page
+//     ? (Number(options.page) - 1) * limit
+//     : Number(options?.offset || 0);
+
+//   const whereClause: any = {
+//     role: UserRoleEnum.TRAINER,
+//     status: UserStatus.ACTIVE,
+//     isProfileComplete: true,
+//     isVerified: true,
+//     trainers: {
+//       some: {},
+//     },
+//   };
+
+//   // Search filter
+//   if (options?.searchTerm) {
+//     whereClause.OR = [
+//       { fullName: { contains: options.searchTerm, mode: 'insensitive' } },
+//       { email: { contains: options.searchTerm, mode: 'insensitive' } },
+//       { bio: { contains: options.searchTerm, mode: 'insensitive' } },
+//     ];
+//   }
+
+//   // Trainer name filter
+//   if (options?.trainerName) {
+//     whereClause.fullName = {
+//       contains: options.trainerName,
+//       mode: 'insensitive',
+//     };
+//   }
+
+//   // Email filter
+//   if (options?.email) {
+//     whereClause.email = { contains: options.email, mode: 'insensitive' };
+//   }
+
+//   // Service type filter
+//   if (options?.serviceName || options?.trainerServiceTypes) {
+//     whereClause.trainers = {
+//       some: {
+//         trainerServiceTypes: {
+//           some: {
+//             serviceType: {
+//               serviceName: options.serviceName || options.trainerServiceTypes,
+//             },
+//           },
+//         },
+//       },
+//     };
+//   }
+
+//   // Specialty filter
+//   if (options?.specialtyName) {
+//     whereClause.trainers = {
+//       some: {
+//         trainerSpecialties: {
+//           some: {
+//             specialty: {
+//               specialtyName:
+//                 options.specialtyName || options.trainerSpecialties,
+//             },
+//           },
+//         },
+//       },
+//     };
+//   }
+
+//   // Filter by certification/organization name
+//   if (options.certification) {
+//     whereClause.trainers = {
+//       ...(whereClause.trainers || {}),
+//       some: {
+//         ...(whereClause.trainers?.some || {}),
+//         certifications: {
+//           some: {
+//             orgName: {
+//               contains: options.certification,
+//               mode: 'insensitive' as const,
+//             },
+//           },
+//         },
+//       },
+//     };
+//   }
+
+//   // Filter by ratings
+//   // Handle rating range filter
+//   if (options.minRating !== undefined || options.maxRating !== undefined) {
+//     const ratingFilter: any = {};
+//     if (options.minRating !== undefined) {
+//       ratingFilter.gte = Number(options.minRating);
+//     }
+//     if (options.maxRating !== undefined) {
+//       ratingFilter.lte = Number(options.maxRating);
+//     }
+//     whereClause.trainers = {
+//       some: {
+//         ...whereClause.trainers?.some,
+//         avgRating: ratingFilter,
+//       },
+//     };
+//   }
+
+//   // Experience years filter
+//   if (options?.experienceYears !== undefined) {
+//     whereClause.trainers = {
+//       some: {
+//         ...whereClause.trainers?.some,
+//         experienceYears: {
+//           gte: Number(options.experienceYears),
+//         },
+//       },
+//     };
+//   }
+
+//   const sortBy = options?.sortBy || 'createdAt';
+//   const sortOrder = options?.sortOrder || 'desc';
+
+//   // Fetch all trainers first (we'll filter by distance in memory)
+//   const allTrainers = await prisma.user.findMany({
+//     where: whereClause,
+//     include: {
+//       trainers: {
+//         include: {
+//           trainerSpecialties: {
+//             include: {
+//               specialty: true,
+//             },
+//           },
+//           trainerServiceTypes: {
+//             include: {
+//               serviceType: true,
+//             },
+//           },
+//           certifications: {
+//             select: {
+//               id: true,
+//               certificationUrl: true,
+//               orgName: true,
+//               credentialNo: true,
+//               acceptance: true,
+//             },
+//           },
+//           gym: {
+//             select: {
+//               gymName: true,
+//               gymAddress: true,
+//               imageUrl: true,
+//               latitude: true,
+//               longitude: true,
+//               googlePlaceId: true,
+//             },
+//           },
+//         },
+//       },
+//       socialAccounts: {
+//         select: {
+//           platformType: true,
+//           platformUrl: true,
+//         },
+//       },
+//     },
+//     orderBy: {
+//       [sortBy]: sortOrder,
+//     },
+//   });
+
+//   const userLatitude = options?.latitude ? Number(options.latitude) : null;
+//   const userLongitude = options?.longitude ? Number(options.longitude) : null;
+//   const radiusInKm = Number(options?.distanceInKm || 50); // Default 50km
+//   const hasLocationFilter =
+//     userLatitude !== null &&
+//     userLongitude !== null &&
+//     !isNaN(userLatitude) &&
+//     !isNaN(userLongitude);
+
+//   let filteredTrainers: any[] = allTrainers;
+
+//   if (hasLocationFilter) {
+//     filteredTrainers = allTrainers
+//       .map(trainer => {
+//         if (trainer.latitude && trainer.longitude) {
+//           console.log(trainer.fullName, trainer.latitude, trainer.longitude);
+//           const distance = calculateDistance(
+//             userLatitude!,
+//             userLongitude!,
+//             trainer.latitude,
+//             trainer.longitude,
+//           );
+//           return { ...trainer, distance };
+//         }
+//         return null;
+//       })
+//       .filter(
+//         (trainer): trainer is NonNullable<typeof trainer> =>
+//           trainer !== null && trainer.distance <= radiusInKm,
+//       )
+//       .sort((a, b) => a.distance - b.distance); // Sort by nearest first
+//   }
+
+//   const total = filteredTrainers.length;
+//   const result = filteredTrainers.slice(offset, offset + limit);
+
+//   const totalPages = Math.ceil(total / limit);
+//   const page = Number(options?.page || Math.floor(offset / limit) + 1);
+
+//   // Format the response
+//   const formattedResult = result.map(user => {
+//     const trainer = user.trainers[0];
+//     const serviceTypes = trainer?.trainerServiceTypes?.map((tst: any) => ({
+//       id: tst.serviceType.id,
+//       serviceName: tst.serviceType.serviceName,
+//     }));
+
+//     return {
+//       id: user.id,
+//       fullName: user.fullName,
+//       email: user.email,
+//       image: user.image,
+//       isSubscribed: true,
+//       bio: user.bio,
+//       phoneNumber: user.phoneNumber,
+//       address: user.address,
+//       distance: hasLocationFilter
+//         ? (user as any).distance?.toFixed(2) || null
+//         : null,
+//       experienceYears: trainer?.experienceYears,
+//       bookingLink: trainer?.bookingLink,
+//       avgRating: trainer?.avgRating,
+//       ratingCount: trainer?.ratingCount,
+//       totalReferrals: trainer?.totalReferrals,
+//       views: trainer?.views,
+//       verifiedBadge: trainer?.verifiedBadge,
+//       certifications: trainer?.certifications,
+//       gym: {
+//         gymName: trainer?.gym?.gymName,
+//         gymAddress: trainer?.gym?.gymAddress,
+//         imageUrl: trainer?.gym?.imageUrl,
+//         latitude: trainer?.gym?.latitude,
+//         longitude: trainer?.gym?.longitude,
+//         googlePlaceId: trainer?.gym?.googlePlaceId,
+//       },
+//       specialty: trainer?.trainerSpecialties.map((ts: any) => ({
+//         id: ts.specialty.id,
+//         specialtyName: ts.specialty.specialtyName,
+//       })),
+//       serviceTypes: serviceTypes || [],
+//       portfolio: trainer?.portfolio || [],
+//       socialAccounts: user.socialAccounts || [],
+//     };
+//   });
+
+//   return {
+//     data: formattedResult,
+//     meta: {
+//       page,
+//       limit,
+//       total,
+//       totalPages,
+//       hasNextPage: page < totalPages,
+//       hasPrevPage: page > 1,
+//     },
+//   };
+// };
 const getTrainersListFromDb = async (
-  // userId: string,
   options: ISearchAndFilterOptions,
 ) => {
   const limit = Number(options?.limit || 10);
-  const offset = options?.page
-    ? (Number(options.page) - 1) * limit
-    : Number(options?.offset || 0);
+  const page = Number(options?.page || 1);
+  const skip = (page - 1) * limit;
+
 
   const whereClause: any = {
     role: UserRoleEnum.TRAINER,
     status: UserStatus.ACTIVE,
-    isProfileComplete: true,
-    isVerified: true,
-    trainers: {
-      some: {},
-    },
+    isDeleted: false,
+
+    // isProfileComplete: true, 
+    // isVerified: true,
   };
 
-  // Search filter
   if (options?.searchTerm) {
     whereClause.OR = [
       { fullName: { contains: options.searchTerm, mode: 'insensitive' } },
@@ -62,191 +328,95 @@ const getTrainersListFromDb = async (
     ];
   }
 
-  // Trainer name filter
+
   if (options?.trainerName) {
-    whereClause.fullName = {
-      contains: options.trainerName,
-      mode: 'insensitive',
-    };
+    whereClause.fullName = { contains: options.trainerName, mode: 'insensitive' };
   }
 
-  // Email filter
-  if (options?.email) {
-    whereClause.email = { contains: options.email, mode: 'insensitive' };
-  }
-
-  // Service type filter
   if (options?.serviceName || options?.trainerServiceTypes) {
     whereClause.trainers = {
       some: {
         trainerServiceTypes: {
-          some: {
-            serviceType: {
-              serviceName: options.serviceName || options.trainerServiceTypes,
-            },
-          },
+          some: { serviceType: { serviceName: options.serviceName || options.trainerServiceTypes } },
         },
       },
     };
   }
 
-  // Specialty filter
-  if (options?.specialtyName) {
+  if (options?.specialtyName || options?.trainerSpecialties) {
     whereClause.trainers = {
       some: {
+        ...whereClause.trainers?.some,
         trainerSpecialties: {
-          some: {
-            specialty: {
-              specialtyName:
-                options.specialtyName || options.trainerSpecialties,
-            },
-          },
+          some: { specialty: { specialtyName: options.specialtyName || options.trainerSpecialties } },
         },
       },
     };
   }
 
-  // Filter by certification/organization name
-  if (options.certification) {
-    whereClause.trainers = {
-      ...(whereClause.trainers || {}),
-      some: {
-        ...(whereClause.trainers?.some || {}),
-        certifications: {
-          some: {
-            orgName: {
-              contains: options.certification,
-              mode: 'insensitive' as const,
-            },
-          },
-        },
-      },
-    };
-  }
 
-  // Filter by ratings
-  // Handle rating range filter
   if (options.minRating !== undefined || options.maxRating !== undefined) {
     const ratingFilter: any = {};
-    if (options.minRating !== undefined) {
-      ratingFilter.gte = Number(options.minRating);
-    }
-    if (options.maxRating !== undefined) {
-      ratingFilter.lte = Number(options.maxRating);
-    }
-    whereClause.trainers = {
-      some: {
-        ...whereClause.trainers?.some,
-        avgRating: ratingFilter,
-      },
-    };
-  }
-
-  // Experience years filter
-  if (options?.experienceYears !== undefined) {
-    whereClause.trainers = {
-      some: {
-        ...whereClause.trainers?.some,
-        experienceYears: {
-          gte: Number(options.experienceYears),
-        },
-      },
-    };
+    if (options.minRating !== undefined) ratingFilter.gte = Number(options.minRating);
+    if (options.maxRating !== undefined) ratingFilter.lte = Number(options.maxRating);
+    whereClause.trainers = { some: { ...whereClause.trainers?.some, avgRating: ratingFilter } };
   }
 
   const sortBy = options?.sortBy || 'createdAt';
   const sortOrder = options?.sortOrder || 'desc';
 
-  // Fetch all trainers first (we'll filter by distance in memory)
+
   const allTrainers = await prisma.user.findMany({
     where: whereClause,
     include: {
       trainers: {
         include: {
-          trainerSpecialties: {
-            include: {
-              specialty: true,
-            },
-          },
-          trainerServiceTypes: {
-            include: {
-              serviceType: true,
-            },
-          },
-          certifications: {
-            select: {
-              id: true,
-              certificationUrl: true,
-              orgName: true,
-              credentialNo: true,
-              acceptance: true,
-            },
-          },
-          gym: {
-            select: {
-              gymName: true,
-              gymAddress: true,
-              imageUrl: true,
-              latitude: true,
-              longitude: true,
-              googlePlaceId: true,
-            },
-          },
+          trainerSpecialties: { include: { specialty: true } },
+          trainerServiceTypes: { include: { serviceType: true } },
+          certifications: true,
+          gym: true,
         },
       },
-      socialAccounts: {
-        select: {
-          platformType: true,
-          platformUrl: true,
-        },
-      },
+      socialAccounts: true,
     },
-    orderBy: {
-      [sortBy]: sortOrder,
-    },
+    orderBy: { [sortBy]: sortOrder },
   });
 
+  // ২. 🛠️  (Haversine Logic)
   const userLatitude = options?.latitude ? Number(options.latitude) : null;
   const userLongitude = options?.longitude ? Number(options.longitude) : null;
-  const radiusInKm = Number(options?.distanceInKm || 50); // Default 50km
-  const hasLocationFilter =
-    userLatitude !== null &&
-    userLongitude !== null &&
-    !isNaN(userLatitude) &&
-    !isNaN(userLongitude);
+  const radiusInKm = Number(options?.distanceInKm || 50); 
 
-  let filteredTrainers: any[] = allTrainers;
+  const hasLocationFilter = userLatitude !== null && userLongitude !== null && !isNaN(userLatitude) && !isNaN(userLongitude);
+
+  let filteredTrainers = allTrainers;
 
   if (hasLocationFilter) {
     filteredTrainers = allTrainers
       .map(trainer => {
         if (trainer.latitude && trainer.longitude) {
-          console.log(trainer.fullName, trainer.latitude, trainer.longitude);
           const distance = calculateDistance(
             userLatitude!,
             userLongitude!,
             trainer.latitude,
             trainer.longitude,
           );
+     
           return { ...trainer, distance };
         }
         return null;
       })
-      .filter(
-        (trainer): trainer is NonNullable<typeof trainer> =>
-          trainer !== null && trainer.distance <= radiusInKm,
-      )
-      .sort((a, b) => a.distance - b.distance); // Sort by nearest first
+      .filter((trainer): trainer is any => trainer !== null && trainer.distance <= radiusInKm)
+      .sort((a, b) => a.distance - b.distance); 
   }
 
+
   const total = filteredTrainers.length;
-  const result = filteredTrainers.slice(offset, offset + limit);
-
+  const paginatedResult = filteredTrainers.slice(skip, skip + limit);
   const totalPages = Math.ceil(total / limit);
-  const page = Number(options?.page || Math.floor(offset / limit) + 1);
 
-  // Format the response
-  const formattedResult = result.map(user => {
+
+  const formattedResult = paginatedResult.map(user => {
     const trainer = user.trainers[0];
     const serviceTypes = trainer?.trainerServiceTypes?.map((tst: any) => ({
       id: tst.serviceType.id,
@@ -262,9 +432,8 @@ const getTrainersListFromDb = async (
       bio: user.bio,
       phoneNumber: user.phoneNumber,
       address: user.address,
-      distance: hasLocationFilter
-        ? (user as any).distance?.toFixed(2) || null
-        : null,
+    
+distance: hasLocationFilter ? Number((user as any).distance).toFixed(2) : null,
       experienceYears: trainer?.experienceYears,
       bookingLink: trainer?.bookingLink,
       avgRating: trainer?.avgRating,
@@ -273,18 +442,18 @@ const getTrainersListFromDb = async (
       views: trainer?.views,
       verifiedBadge: trainer?.verifiedBadge,
       certifications: trainer?.certifications,
-      gym: {
-        gymName: trainer?.gym?.gymName,
-        gymAddress: trainer?.gym?.gymAddress,
-        imageUrl: trainer?.gym?.imageUrl,
-        latitude: trainer?.gym?.latitude,
-        longitude: trainer?.gym?.longitude,
-        googlePlaceId: trainer?.gym?.googlePlaceId,
-      },
+      gym: trainer?.gym ? {
+        gymName: trainer.gym.gymName,
+        gymAddress: trainer.gym.gymAddress,
+        imageUrl: trainer.gym.imageUrl,
+        latitude: trainer.gym.latitude,
+        longitude: trainer.gym.longitude,
+        googlePlaceId: trainer.gym.googlePlaceId,
+      } : null,
       specialty: trainer?.trainerSpecialties.map((ts: any) => ({
         id: ts.specialty.id,
         specialtyName: ts.specialty.specialtyName,
-      })),
+      })) || [],
       serviceTypes: serviceTypes || [],
       portfolio: trainer?.portfolio || [],
       socialAccounts: user.socialAccounts || [],
@@ -303,7 +472,6 @@ const getTrainersListFromDb = async (
     },
   };
 };
-
 const getTrainersByIdFromDb = async (
   // userId: string,
   trainersId: string,
