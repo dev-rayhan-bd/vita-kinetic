@@ -297,7 +297,7 @@ const createOrdersIntoDb = async (
   const { productId, trainerId } = payload;
 
   return await prisma.$transaction(async (tx) => {
-    // ১. প্রোডাক্টের তথ্য এবং ডিউরেশন আনা
+
     const product = await tx.product.findUnique({
       where: { id: productId },
     });
@@ -312,8 +312,8 @@ const createOrdersIntoDb = async (
     const activeCustomPricing = await tx.customPricing.findFirst({
       where: {
         productId: productId,
-        startDate: { lte: now }, // আজ বা আগে শুরু হয়েছে
-        endDate: { gte: now },   // আজ বা পরে শেষ হবে
+        startDate: { lte: now }, 
+        endDate: { gte: now }, 
       },
       orderBy: { customPrice: 'asc' },
     });
@@ -389,7 +389,7 @@ const createOrdersIntoDb = async (
         }],
         subscription_data: {
           // 🛠️ এটি সাবস্ক্রিপশনটিকে ঠিক ১৪ সপ্তাহ বা প্রোগ্রামের শেষে অটো-স্টপ করে দেবে
-          cancel_at: Math.floor(programEndDate.getTime() / 1000),
+          // cancel_at: Math.floor(programEndDate.getTime() / 1000),
           metadata: { userId, productId, trainerId: product.userId, customPricingId: customPricingId || '' },
         } as any,
         success_url: `${config.frontend_base_url}/order-success?session_id={CHECKOUT_SESSION_ID}`,

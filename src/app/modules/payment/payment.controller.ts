@@ -514,6 +514,22 @@ case 'checkout.session.completed': {
   if (!userId) break;
 
   try {
+      const session = event.data.object as Stripe.Checkout.Session;
+  const subscriptionId = session.subscription as string;
+  const programEndDate = session.metadata?.program_end_date;
+
+  // renewal stop logic for subscriptions - only set if it's a subscription checkout
+  if (subscriptionId && programEndDate) {
+    try {
+      await stripe.subscriptions.update(subscriptionId, {
+        cancel_at: Number(programEndDate),
+        proration_behavior: 'always_invoice', 
+      });
+      console.log(`✅ Subscription ${subscriptionId} scheduled to end at: ${new Date(Number(programEndDate) * 1000)}`);
+    } catch (err: any) {
+      console.error('❌ Failed to set auto-cancel date:', err.message);
+    }
+  }
 
     if (subscriptionOfferId) {
       console.log('🚀 Triggering Trainer Plan Activation for:', userId);
