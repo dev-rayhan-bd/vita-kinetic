@@ -83,7 +83,9 @@ export const fetchNearbyGymsFromApify = async ({ lat, lng, radiusKm = 10 }: any)
 
 
 
-  const actorInput = {
+  
+
+const actorInput = {
     customGeolocation: {
       type: 'Point',
       coordinates: [lng.toString(), lat.toString()],
@@ -91,9 +93,13 @@ export const fetchNearbyGymsFromApify = async ({ lat, lng, radiusKm = 10 }: any)
     },
     searchStringsArray: ['gym', 'fitness center'],
     maxResults: 40, 
-    maxCrawledPlacesPerSearch: 40, 
+    maxCrawledPlacesPerSearch: 20,
     includeWebResults: false, 
-  };
+};
+
+
+
+
 
   try {
     console.log(`--- Starting Apify Run for Lat: ${lat}, Lng: ${lng} ---`);
