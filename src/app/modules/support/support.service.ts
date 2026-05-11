@@ -390,6 +390,12 @@ const updateSupportIntoDb = async (
         JSON.stringify({ type: 'SUPPORT_TICKET', supportId: supportId }) 
       );
     }
+    await emailSender(
+  "Support Ticket Updated",
+  findExisting.userEmail, 
+  `<p>Your support ticket (ID: ${supportId}) has been resolved and closed.</p>
+   <p><strong>Admin Message:</strong> ${data.message}</p>`
+)
     return {
       id: result.id,
       type: result.type,

@@ -4,6 +4,8 @@ import prisma from './prisma';
 import { socketAuth } from '../middlewares/socketAuth';
 import { UserRoleEnum } from '@prisma/client';
 import { notificationService } from '../modules/notification/notification.service';
+import emailSender from './emailSender';
+import config from '../../config';
 
 const onlineUsers = new Set<string>();
 const userSockets = new Map<string, Socket>();
@@ -146,7 +148,34 @@ const notification = await notificationService.sendNotification(
         if (receiverSocket && receiverSocket.connected) {
           await emitMessageList(payload.receiverId);
         }
+const isReceiverOnline = onlineUsers.has(payload.receiverId);
 
+if (!isReceiverOnline) {
+
+  const receiverData = await prisma.user.findUnique({
+    where: { id: payload.receiverId },
+    select: { email: true, fullName: true }
+  });
+
+  if (receiverData?.email) {
+    await emailSender(
+      "You have a new message on VitaKinetic",
+      receiverData.email,
+      `
+      <div style="font-family: sans-serif; line-height: 1.6;">
+        <h2>Hi ${receiverData.fullName},</h2>
+        <p>You have received a new message from <strong>${user.fullName}</strong>.</p>
+        <p>Since you are currently offline, we wanted to make sure you don't miss out on the conversation.</p>
+        <div style="margin: 20px 0;">
+          <a href="${config.frontend_base_url}/messages" style="background-color: #8FAF9A; color: #fff; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View Message</a>
+        </div>
+        <p>Best regards,<br/>The VitaKinetic Team</p>
+      </div>
+      `
+    );
+    console.log(`📧 Offline message email sent to: ${receiverData.email}`);
+  }
+}
       } catch (error) {
         console.error('Error handling message:', error);
         socket.emit('error', { message: 'Failed to send message' });

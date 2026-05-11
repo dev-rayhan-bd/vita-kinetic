@@ -510,7 +510,9 @@ case 'checkout.session.completed': {
   const subscriptionOfferId = session.metadata?.subscriptionOfferId; 
   const referralIdFromMeta = session.metadata?.referralId;
   const amountTotal = session.amount_total ? session.amount_total / 100 : 0;
-
+const user = await prisma.user.findUnique({
+    where: { id: userId },
+  });
   if (!userId) break;
 
   try {
@@ -608,6 +610,39 @@ case 'checkout.session.completed': {
       }
     }
 
+  let invoiceUrl = session.success_url; // Default fallback
+    
+    if (session.mode === 'subscription') {
+      const subscription = await stripe.subscriptions.retrieve(session.subscription as string, {
+        expand: ['latest_invoice'],
+      });
+      invoiceUrl = (subscription.latest_invoice as Stripe.Invoice).hosted_invoice_url || '';
+    } else {
+      const paymentIntent = await stripe.paymentIntents.retrieve(session.payment_intent as string, {
+        expand: ['latest_charge'],
+      });
+      invoiceUrl = (paymentIntent.latest_charge as Stripe.Charge).receipt_url || '';
+    }
+
+
+ if (user.email) {
+      await emailSender(
+        "Purchase Confirmation & Invoice",
+        user.email,
+        `
+        <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+          <h2>Thank you for your purchase!</h2>
+          <p>Hello ${user.fullName},</p>
+          <p>Your payment was successful. You can view or download your invoice by clicking the button below:</p>
+          <div style="margin: 20px 0;">
+            <a href="${invoiceUrl}" style="background-color: #8FAF9A; color: #fff; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View Invoice</a>
+          </div>
+          <p>Best regards,<br/>The VitaKinetic Team</p>
+        </div>
+        `
+      );
+      console.log(`✅ Invoice email sent to: ${user.email}`);
+    }
     await notificationService.sendNotification('Success', `Transaction completed.`, userId);
   } catch (error: any) {
     console.error('❌ Webhook Critical Error:', error.message);
@@ -1705,6 +1740,13 @@ case 'invoice.payment_succeeded': {
         where: { id: user.id },
         data: { isSubscribed: true },
       });
+      if (user?.email) {
+  await emailSender(
+    "Purchase Confirmation & Invoice",
+    user.email,
+    `<p>Thank you for your purchase! You can view your invoice here: <a href="${paidInvoice.hosted_invoice_url}">View Invoice</a></p>`
+  );
+}
       console.log(`✅ Trainer Platform Plan Renewed: ${user.email}`);
     }
   } catch (error: any) {
