@@ -82,6 +82,10 @@ router.delete(
   reviewController.deleteSystemReview,
 );
 
-
+router.get(
+  '/admin/all-reviews',
+  auth(UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN),
+  reviewController.getAllReviewsForAdmin
+);
 
 export const reviewRoutes = router;

@@ -255,6 +255,15 @@ const getUniqueCertOrgs = catchAsync(async (req, res) => {
     data: result,
   });
 });
+const cleanupDatabase = catchAsync(async (req, res) => {
+  const result = await adminService.cleanupOrphanedTrainerData();
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Orphaned data cleaned up successfully',
+    data: result,
+  });
+});
 export const adminController = {
   toggleProductVisibility,
   getDashboardStats,
@@ -275,5 +284,6 @@ export const adminController = {
   updateUserStatus,
   updatePostStatus,
   deleteAdmin,
-  getUniqueCertOrgs
+  getUniqueCertOrgs,
+  cleanupDatabase
 };

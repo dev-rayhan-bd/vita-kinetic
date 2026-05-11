@@ -72,10 +72,8 @@ const createProductIntoDb = async (userId: string, data: any) => {
   return product;
 };
 
-// const getProductListFromDb = async (
-//   // userId: string,
-//   options?: ISearchAndFilterOptions,
-// ) => {
+
+// const getProductListFromDb = async (options?: ISearchAndFilterOptions) => {
 //   const limit = Number(options?.limit || 10);
 //   const offset = options?.page
 //     ? (Number(options.page) - 1) * limit
@@ -86,110 +84,80 @@ const createProductIntoDb = async (userId: string, data: any) => {
 //     status: ProductStatus.ACTIVE,
 //   };
 
-//   // Search filter
 //   if (options?.searchTerm) {
 //     whereClause.OR = [
 //       { productName: { contains: options.searchTerm, mode: 'insensitive' } },
 //       { description: { contains: options.searchTerm, mode: 'insensitive' } },
 //     ];
 //   }
-
-//   // Product name filter
 //   if (options?.productName) {
-//     whereClause.productName = {
-//       contains: options.productName,
-//       mode: 'insensitive',
-//     };
+//     whereClause.productName = { contains: options.productName, mode: 'insensitive' };
 //   }
-
-//   // Description filter
 //   if (options?.description) {
-//     whereClause.description = {
-//       contains: options.description,
-//       mode: 'insensitive',
-//     };
+//     whereClause.description = { contains: options.description, mode: 'insensitive' };
 //   }
-
-//   // Price range filter
-//   if (
-//     options?.priceMin !== undefined ||
-//     options?.priceMax !== undefined ||
-//     options?.priceRange
-//   ) {
+//   if (options?.priceMin !== undefined || options?.priceMax !== undefined) {
 //     whereClause.price = {};
-//     if (options?.priceMin !== undefined) {
-//       whereClause.price.gte = Number(options.priceMin);
-//     }
-//     if (options?.priceMax !== undefined) {
-//       whereClause.price.lte = Number(options.priceMax);
-//     }
+//     if (options?.priceMin !== undefined) whereClause.price.gte = Number(options.priceMin);
+//     if (options?.priceMax !== undefined) whereClause.price.lte = Number(options.priceMax);
 //   }
+//   if (options?.invoiceFrequency) whereClause.invoiceFrequency = options.invoiceFrequency;
+//   if (options?.durationWeeks !== undefined) whereClause.durationWeeks = parseInt(String(options.durationWeeks));
+//   if (options?.status) whereClause.status = options.status;
+//   //previously by efaz
+//   // if (options?.serviceName) {
+//   //   whereClause.user = { trainers: { some: { trainerServiceTypes: { some: { serviceType: { serviceName: options.serviceName } } } } } };
+//   // }
+// //   if (options?.serviceName) {
+// //   whereClause.serviceTypes = {
+// //     some: {
+// //       serviceName: {
+// //         contains: options.serviceName,
+// //         mode: 'insensitive'
+// //       }
+// //     }
+// //   };
+// // }
 
-//   // Invoice frequency filter
-//   if (options?.invoiceFrequency) {
-//     whereClause.invoiceFrequency = options.invoiceFrequency;
-//   }
+// if (options?.serviceName) {
 
-//   // Duration weeks filter
-//   if (options?.durationWeeks !== undefined) {
-//     const durationValue = String(options.durationWeeks);
-//     whereClause.durationWeeks = parseInt(durationValue);
-//   }
+//   const serviceTypeRecord = await prisma.serviceTypes.findFirst({
+//     where: {
+//       serviceName: {
+//         contains: options.serviceName,
+//         mode: 'insensitive' as const
+//       }
+//     },
+//     select: { id: true }
+//   });
 
-//   // Status filter
-//   if (options?.status) {
-//     whereClause.status = options.status;
-//   }
+//   if (serviceTypeRecord) {
 
-//   // Service type filter (via trainer relationship)
-//   if (options?.serviceName) {
-//     whereClause.user = {
-//       trainers: {
-//         some: {
-//           trainerServiceTypes: {
-//             some: {
-//               serviceType: {
-//                 serviceName: options.serviceName,
-//               },
-//             },
-//           },
-//         },
-//       },
+//     whereClause.serviceTypeIds = {
+//       has: serviceTypeRecord.id
 //     };
+//   } else {
+  
+//     whereClause.id = { in: [] }; 
+//   }
+// }
+//   if (options?.trainerId) whereClause.userId = options.trainerId;
+//   if (options?.trainerName) {
+//     whereClause.user = { ...whereClause.user, fullName: { contains: options.trainerName, mode: 'insensitive' } };
+//   }
+//   if (options?.onlyTrainers === true) {
+//     whereClause.user = { ...whereClause.user, trainers: { some: {} } };
 //   }
 
 //   const sortBy = options?.sortBy || 'createdAt';
 //   const sortOrder = options?.sortOrder || 'desc';
 
-//   // Filter by specific trainer ID
-//   if (options?.trainerId) {
-//     whereClause.userId = options.trainerId;
-//   }
-
-//   // Trainer name filter
-//   if (options?.trainerName) {
-//     whereClause.user = {
-//       ...whereClause.user,
-//       fullName: {
-//         contains: options.trainerName,
-//         mode: 'insensitive',
-//       },
-//     };
-//   }
-
-//   // Filter products only from trainers (users with trainer role)
-//   if (options?.onlyTrainers === true) {
-//     whereClause.user = {
-//       ...whereClause.user,
-//       trainers: {
-//         some: {},
-//       },
-//     };
-//   }
-
 //   const [result, total] = await Promise.all([
 //     prisma.product.findMany({
 //       where: whereClause,
+//       skip: offset,
+//       take: limit,
+//       orderBy: { [sortBy]: sortOrder },
 //       include: {
 //         user: {
 //           select: {
@@ -197,33 +165,14 @@ const createProductIntoDb = async (userId: string, data: any) => {
 //             fullName: true,
 //             email: true,
 //             image: true,
-//            trainers: {
-//             select: {
-//               verifiedBadge: true,
+  
+//             trainers: {
+//               select: {
+//                 verifiedBadge: true,
+//               },
 //             },
 //           },
-//             // trainers: {
-//             //   select: {
-//             //     trainerServiceTypes: {
-//             //       select: {
-//             //         serviceType: {
-//             //           select: {
-//             //             id: true,
-//             //             serviceName: true,
-//             //           },
-//             //         },
-//             //       },
-//             //     },
-//             //   },
-//             // },
-            
-//           },
 //         },
-//       },
-//       take: limit,
-//       skip: offset,
-//       orderBy: {
-//         [sortBy]: sortOrder,
 //       },
 //     }),
 //     prisma.product.count({ where: whereClause }),
@@ -232,7 +181,6 @@ const createProductIntoDb = async (userId: string, data: any) => {
 //   const totalPages = Math.ceil(total / limit);
 //   const page = Number(options?.page || Math.floor(offset / limit) + 1);
 
-//   // Get active custom pricing for each product
 //   const now = new Date();
 //   const productIds = result.map(p => p.id);
 //   const activeCustomPricings = await prisma.customPricing.findMany({
@@ -241,54 +189,56 @@ const createProductIntoDb = async (userId: string, data: any) => {
 //       startDate: { lte: now },
 //       endDate: { gte: now },
 //     },
-//     orderBy: {
-//       customPrice: 'asc',
+//     orderBy: { customPrice: 'asc' },
+//   });
+
+//   const customPricingMap = new Map();
+//   activeCustomPricings.forEach(cp => {
+//     if (!customPricingMap.has(cp.productId)) customPricingMap.set(cp.productId, cp);
+//   });
+
+//   // find highest selling product for each trainer ---
+//   const trainerIds = Array.from(new Set(result.map(p => p.userId)));
+
+//   const maxSalesData = await prisma.product.groupBy({
+//     by: ['userId'],
+//     _max: {
+//       totalPurchased: true,
+//     },
+//     where: {
+//       userId: { in: trainerIds },
 //     },
 //   });
 
-//   // Create a map of productId to active custom pricing
-//   const customPricingMap = new Map();
-//   activeCustomPricings.forEach(cp => {
-//     if (!customPricingMap.has(cp.productId)) {
-//       customPricingMap.set(cp.productId, cp);
-//     }
-//   });
+//   const maxSalesMap = new Map(
+//     maxSalesData.map(item => [item.userId, item._max.totalPurchased || 0])
+//   );
 
-//   // Calculate top selling product within the filtered result set (trainer-specific if trainerId is provided)
-//   const maxTotalPurchased = result.length > 0 
-//     ? Math.max(...result.map(p => p.totalPurchased)) 
-//     : 0;
-
-//   // Flatten the response data
+//   // (Flattening) ---
 //   const flattenedResult = result.map(product => {
-//     // const trainer = product.user?.trainers?.[0];
-//     // const serviceTypes = trainer?.trainerServiceTypes?.map(tst => tst.serviceType) || [];
-//   const trainerData = product?.user?.trainers?.[0];
 //     const { user, ...productWithoutUser } = product;
 //     const activeCustomPricing = customPricingMap.get(product.id);
-//   // calculation Spots Available (Capacity - TotalPurchased)
-//   const capacity = product.capacity || 0;
-//   const purchased = product.totalPurchased || 0;
-//   const remainingSpots = Math.max(0, capacity - purchased);
-  
-//   // format: "3/10"
-//   const spotsAvailable = capacity > 0 ? `${remainingSpots}/${capacity}` : "Unlimited";
+//     const trainerData = user?.trainers?.[0];
+    
+//     // highest selling product for this trainer?
+//     const trainerMaxSales = maxSalesMap.get(product.userId) || 0;
+
 //     return {
 //       ...productWithoutUser,
 //       trainerName: user?.fullName,
 //       trainerEmail: user?.email,
 //       trainerImage: user?.image,
 //       trainerId: user?.id,
-//        verifiedBadge: trainerData?.verifiedBadge,
-//       // serviceTypes: serviceTypes,
-//       // Active custom pricing info
-//       activeClients: spotsAvailable,
+//       verifiedBadge: trainerData?.verifiedBadge || false,
+      
 //       hasActiveDiscount: !!activeCustomPricing,
 //       activePrice: activeCustomPricing?.customPrice || product.price,
 //       originalPrice: product.price,
 //       discountEndDate: activeCustomPricing?.endDate || null,
 //       customPricingLimit: activeCustomPricing?.limit || null,
-//       topSellingProduct: product.totalPurchased === maxTotalPurchased && maxTotalPurchased > 0,
+      
+ 
+//       topSellingProduct: product.totalPurchased > 0 && product.totalPurchased === trainerMaxSales,
 //     };
 //   });
 
@@ -304,9 +254,6 @@ const createProductIntoDb = async (userId: string, data: any) => {
 //     },
 //   };
 // };
-
-
-
 
 
 const getProductListFromDb = async (options?: ISearchAndFilterOptions) => {
@@ -340,20 +287,23 @@ const getProductListFromDb = async (options?: ISearchAndFilterOptions) => {
   if (options?.invoiceFrequency) whereClause.invoiceFrequency = options.invoiceFrequency;
   if (options?.durationWeeks !== undefined) whereClause.durationWeeks = parseInt(String(options.durationWeeks));
   if (options?.status) whereClause.status = options.status;
-  //previously by efaz
-  // if (options?.serviceName) {
-  //   whereClause.user = { trainers: { some: { trainerServiceTypes: { some: { serviceType: { serviceName: options.serviceName } } } } } };
-  // }
-//   if (options?.serviceName) {
-//   whereClause.serviceTypes = {
-//     some: {
-//       serviceName: {
-//         contains: options.serviceName,
-//         mode: 'insensitive'
-//       }
-//     }
-//   };
-// }
+// 🛠️ Duration Weeks Range Filter Logic
+if (options?.durationWeeksMin !== undefined || options?.durationWeeksMax !== undefined) {
+  whereClause.durationWeeks = {};
+  
+  if (options.durationWeeksMin !== undefined) {
+    whereClause.durationWeeks.gte = Number(options.durationWeeksMin);
+  }
+  
+  if (options.durationWeeksMax !== undefined) {
+    whereClause.durationWeeks.lte = Number(options.durationWeeksMax);
+  }
+}
+
+
+else if (options?.durationWeeks !== undefined) {
+  whereClause.durationWeeks = parseInt(String(options.durationWeeks));
+}
 
 if (options?.serviceName) {
 
@@ -490,6 +440,12 @@ if (options?.serviceName) {
     },
   };
 };
+
+
+
+
+
+
 const getProductsByTrainerFromDb = async (
   trainerId: string,
   options: ISearchAndFilterOptions = {},

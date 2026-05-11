@@ -1147,6 +1147,69 @@ const deleteSystemReviewItemFromDb = async (reviewId: string) => {
 
 
 
+const getAllReviewsForAdminFromDb = async (options: ISearchAndFilterOptions) => {
+  const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+
+  const whereConditions: any = {};
+  
+  if (options.type) {
+    whereConditions.type = options.type; // PRODUCT or SYSTEM
+  }
+
+  if (options.rating) {
+    whereConditions.rating = Number(options.rating);
+  }
+
+  if (options.searchTerm) {
+    whereConditions.OR = [
+      { comment: { contains: options.searchTerm, mode: 'insensitive' } },
+      { user: { fullName: { contains: options.searchTerm, mode: 'insensitive' } } }
+    ];
+  }
+
+
+  const [reviews, total] = await prisma.$transaction([
+    prisma.review.findMany({
+      where: whereConditions,
+      skip,
+      take: limit,
+      include: {
+        user: { select: { fullName: true, image: true, email: true } }, 
+        product: { 
+          include: { 
+            user: { select: { fullName: true } }
+          } 
+        }
+      },
+      orderBy: { [sortBy]: sortOrder },
+    }),
+    prisma.review.count({ where: whereConditions }),
+  ]);
+
+
+  const formattedData = reviews.map((review) => ({
+    id: review.id,
+    rating: review.rating,
+    comment: review.comment,
+    type: review.type, // PRODUCT or SYSTEM
+    createdAt: review.createdAt,
+    reviewer: {
+      name: review.user.fullName,
+      image: review.user.image,
+    },
+   
+    target: review.type === 'PRODUCT' ? {
+      productName: review.product?.productName,
+      trainerName: review.product?.user?.fullName,
+    } : {
+      productName: "Platform / System",
+      trainerName: "VitaKinetic"
+    }
+  }));
+
+  return formatPaginationResponse(formattedData, total, page, limit);
+};
+
 
 export const reviewService = {
   // Product Reviews (also reviews the trainer who created the product)
@@ -1167,4 +1230,5 @@ export const reviewService = {
   updateReviewIntoDb,
   deleteReviewItemFromDb,
   deleteSystemReviewItemFromDb,
+  getAllReviewsForAdminFromDb,
 };

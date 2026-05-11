@@ -171,12 +171,26 @@ const deleteSystemReview = catchAsync(async (req, res) => {
   });
 });
 
+
+const getAllReviewsForAdmin = catchAsync(async (req, res) => {
+  const result = await reviewService.getAllReviewsForAdminFromDb(
+    req.query as ISearchAndFilterOptions
+  );
+  
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'All system-wide reviews fetched successfully',
+    data: result.data,
+    meta: result.meta,
+  });
+});
 export const reviewController = {
   // Product Reviews
   createProductReview,
   getProductReviewList,
   getTrainerReviewList,
-
+getAllReviewsForAdmin,
   // System Reviews
   createSystemReview,
   getSystemReviewListForWebsite,
