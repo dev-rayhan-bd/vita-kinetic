@@ -41,7 +41,7 @@ model User {
   subscriptionEnd            DateTime?
   createdAt                  DateTime                @default(now())
   updatedAt                  DateTime                @updatedAt
-
+  searchLogs                 SearchLog[]
   // Relationships
   review                     Review[]
   faq                        Faq[]
@@ -1167,6 +1167,7 @@ enum UserStatus {
 model SearchLog {
   id         String   @id @default(auto()) @map("_id") @db.ObjectId
   userId     String?  @db.ObjectId 
+  user       User?    @relation(fields: [userId], references: [id]) 
   searchTerm String
   category   String   // "TRAINER", "PRODUCT", or "GYM"
   createdAt  DateTime @default(now())

@@ -13,6 +13,7 @@ import { ISearchAndFilterOptions } from '../../interface/pagination.type';
 import { stat } from 'node:fs';
 import { image } from 'pdfkit';
 import { calculatePagination, formatPaginationResponse } from '../../utils/pagination';
+import { adminService } from '../admin/admin.service';
 
 // Haversine formula to calculate distance between two coordinates
 const calculateDistance = (
@@ -322,6 +323,7 @@ const getTrainersListFromDb = async (
   };
 
   if (options?.searchTerm) {
+     adminService.trackSearch(options.searchTerm, "TRAINER"); 
     whereClause.OR = [
       { fullName: { contains: options.searchTerm, mode: 'insensitive' } },
       { email: { contains: options.searchTerm, mode: 'insensitive' } },

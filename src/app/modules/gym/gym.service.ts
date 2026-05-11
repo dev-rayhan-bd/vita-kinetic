@@ -3,6 +3,7 @@ import prisma from '../../utils/prisma';
 import { formatPaginationResponse } from '../../utils/pagination';
 import httpStatus from 'http-status';
 import AppError from '../../errors/AppError';
+import { adminService } from '../admin/admin.service';
 
 
 // const getNearbyGymsFromDbAndApify = async (params: any) => {
@@ -116,6 +117,7 @@ const getNearbyGymsFromDbAndApify = async (params: any) => {
 
 
   if (gymName) {
+      adminService.trackSearch(gymName, "GYM"); 
     const [gyms, total] = await Promise.all([
       prisma.gym.findMany({
         where: whereCondition,

@@ -5,6 +5,7 @@ import httpStatus from 'http-status';
 import { deleteFileFromSpace } from '../../utils/deleteImage';
 import { ISearchAndFilterOptions } from '../../interface/pagination.type';
 import { notificationService } from '../notification/notification.service';
+import { adminService } from '../admin/admin.service';
 
 const createProductIntoDb = async (userId: string, data: any) => {
   const { productName, productImage, productVideo, agreementPdf } = data;
@@ -268,6 +269,7 @@ const getProductListFromDb = async (options?: ISearchAndFilterOptions) => {
   };
 
   if (options?.searchTerm) {
+      adminService.trackSearch(options.searchTerm, "PRODUCT");
     whereClause.OR = [
       { productName: { contains: options.searchTerm, mode: 'insensitive' } },
       { description: { contains: options.searchTerm, mode: 'insensitive' } },

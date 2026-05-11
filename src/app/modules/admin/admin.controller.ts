@@ -289,12 +289,16 @@ const updateUserFromAdmin = catchAsync(async (req, res) => {
   });
 });
 
+
 const getSearchTrends = catchAsync(async (req, res) => {
-  const result = await adminService.getSearchTrendsFromDb();
+  const result = await adminService.getSearchTrendsFromDb(
+    req.query as ISearchAndFilterOptions
+  );
+  
   sendResponse(res, {
     statusCode: httpStatus.OK,
     success: true,
-    message: 'Search trends retrieved successfully',
+    message: 'Search trends and history retrieved successfully',
     data: result,
   });
 });

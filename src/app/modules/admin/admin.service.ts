@@ -1632,9 +1632,8 @@ const resetUserPasswordFromAdmin = async (targetUserId: string, payload: { passw
 };
 
 
-// src/app/modules/admin/admin.service.ts
 
-// ১. সার্চ ডাটা সেভ করার ফাংশন
+
 const trackSearch = async (searchTerm: string, category: string, userId?: string) => {
   if (!searchTerm || searchTerm.trim() === "") return;
   
@@ -1648,37 +1647,53 @@ const trackSearch = async (searchTerm: string, category: string, userId?: string
 };
 
 
-const getSearchTrendsFromDb = async () => {
 
-  const topSearches = await prisma.searchLog.groupBy({
-    by: ['searchTerm'],
+
+const getSearchTrendsFromDb = async (options: ISearchAndFilterOptions) => {
+  const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+
+  const whereConditions: any = {};
+
+  if (options.categoryName) {
+    whereConditions.category = options.categoryName.toUpperCase();
+  }
+
+  const topTrends = await prisma.searchLog.groupBy({
+    by: ['searchTerm', 'category'],
     _count: {
-      searchTerm: true
+      searchTerm: true,
     },
+    where: whereConditions,
     orderBy: {
       _count: {
-        searchTerm: 'desc'
-      }
+        searchTerm: 'desc',
+      },
     },
-    take: 10
+    take: 10,
   });
 
-  const categoryStats = await prisma.searchLog.groupBy({
-    by: ['category'],
-    _count: {
-      category: true
-    }
-  });
+
+  const validSortFields = ['searchTerm', 'category', 'createdAt'];
+  const finalSortBy = validSortFields.includes(sortBy) ? sortBy : 'createdAt';
+
+  const [logs, total] = await prisma.$transaction([
+    prisma.searchLog.findMany({
+      where: whereConditions,
+      skip,
+      take: Number(limit),
+      orderBy: { [finalSortBy]: sortOrder }, 
+  
+    }),
+    prisma.searchLog.count({ where: whereConditions }),
+  ]);
 
   return {
-    topSearches: topSearches.map(item => ({
-      term: item.searchTerm,
-      count: item._count.searchTerm
-    })),
-    categoryStats: categoryStats.map(item => ({
+    mostSearched: topTrends.map(item => ({
+      keyword: item.searchTerm,
       category: item.category,
-      count: item._count.category
-    }))
+      searchCount: item._count.searchTerm,
+    })),
+    history: formatPaginationResponse(logs, total, Number(page), Number(limit)),
   };
 };
 
@@ -1710,5 +1725,6 @@ export const adminService = {
   cleanupOrphanedTrainerData,
   updateUserFromAdmin,
   resetUserPasswordFromAdmin,
-  getSearchTrendsFromDb
+  getSearchTrendsFromDb,
+  trackSearch
 };
