@@ -1407,6 +1407,75 @@ const processReferralCodeDiscount = async (
 };
 
 // Helper function to get applicable pricing rules
+// const getApplicablePricingRulesForUser = async (
+//   userId: string,
+//   subscriptionOfferId: string,
+//   trainerId?: string,
+// ) => {
+//   const now = new Date();
+
+//   const whereConditions: any[] = [
+//     {
+//       subscriptionOfferId: subscriptionOfferId,
+//       isActive: true,
+//       type: PricingRuleType.TIME_BASED,
+//       startDate: { lte: now },
+//       endDate: { gte: now },
+//     },
+//     {
+//       subscriptionOfferId: subscriptionOfferId,
+//       isActive: true,
+//       type: PricingRuleType.FIRST_COME,
+//       OR: [
+//         { maxSubscribers: null },
+//         {
+//           maxSubscribers: { gt: 0 },
+//           usageCount: { lt: prisma.subscriptionPricingRule.fields.maxSubscribers },
+//         },
+//       ],
+//     },
+//   ];
+
+//   // Add SPECIFIC_TRAINER rules if user is a trainer
+//   if (trainerId) {
+//     whereConditions.push({
+//       subscriptionOfferId: subscriptionOfferId,
+//       isActive: true,
+//       type: PricingRuleType.SPECIFIC_TRAINER,
+//       subscriptionPricingRuleTrainers: {
+//         some: { trainerId: trainerId },
+//       },
+//     });
+//   }
+
+//   const applicableRules = await prisma.subscriptionPricingRule.findMany({
+//     where: {
+//       OR: whereConditions,
+//     },
+//     include: {
+//       subscriptionPricingRuleTrainers: true,
+//     },
+//     orderBy: [
+//       { discountAmount: 'desc' }, // Prioritize bigger discounts
+//     ],
+//   });
+
+//   // Filter out already used rules
+//   const usedRules = await prisma.subscriptionPricingUsage.findMany({
+//     where: {
+//       userId: userId,
+//       pricingRuleId: { in: applicableRules.map(r => r.id) },
+//     },
+//     select: { pricingRuleId: true },
+//   });
+
+//   const usedRuleIds = new Set(usedRules.map(u => u.pricingRuleId));
+
+//   return applicableRules.filter(rule => !usedRuleIds.has(rule.id));
+// };
+
+// src/app/modules/userSubscription/userSubscription.service.ts এর একদম নিচের দিকের ফাংশন
+
 const getApplicablePricingRulesForUser = async (
   userId: string,
   subscriptionOfferId: string,
@@ -1414,53 +1483,60 @@ const getApplicablePricingRulesForUser = async (
 ) => {
   const now = new Date();
 
-  const whereConditions: any[] = [
-    {
-      subscriptionOfferId: subscriptionOfferId,
-      isActive: true,
-      type: PricingRuleType.TIME_BASED,
-      startDate: { lte: now },
-      endDate: { gte: now },
-    },
-    {
-      subscriptionOfferId: subscriptionOfferId,
-      isActive: true,
-      type: PricingRuleType.FIRST_COME,
-      OR: [
-        { maxSubscribers: null },
-        {
-          maxSubscribers: { gt: 0 },
-          usageCount: { lt: prisma.subscriptionPricingRule.fields.maxSubscribers },
-        },
-      ],
-    },
-  ];
-
-  // Add SPECIFIC_TRAINER rules if user is a trainer
-  if (trainerId) {
-    whereConditions.push({
-      subscriptionOfferId: subscriptionOfferId,
-      isActive: true,
-      type: PricingRuleType.SPECIFIC_TRAINER,
-      subscriptionPricingRuleTrainers: {
-        some: { trainerId: trainerId },
-      },
-    });
-  }
 
   const applicableRules = await prisma.subscriptionPricingRule.findMany({
     where: {
-      OR: whereConditions,
+      subscriptionOfferId: subscriptionOfferId,
+      isActive: true,
+      
+   
+      AND: [
+        {
+          OR: [
+            { startDate: null },
+            { startDate: { lte: now } }
+          ]
+        },
+        {
+          OR: [
+            { endDate: null },
+            { endDate: { gte: now } } 
+          ]
+        }
+      ],
+
+    
+      OR: [
+        { type: PricingRuleType.TIME_BASED },
+        {
+          type: PricingRuleType.FIRST_COME,
+   
+          OR: [
+            { maxSubscribers: null },
+            { 
+              usageCount: { lt: prisma.subscriptionPricingRule.fields.maxSubscribers as any } 
+            }
+          ]
+        },
+        {
+          type: PricingRuleType.SPECIFIC_TRAINER,
+          subscriptionPricingRuleTrainers: {
+            some: { trainerId: trainerId },
+          },
+        },
+        { type: PricingRuleType.REFERRAL },
+      ],
     },
     include: {
+      subscriptionOffer: true,
       subscriptionPricingRuleTrainers: true,
     },
     orderBy: [
-      { discountAmount: 'desc' }, // Prioritize bigger discounts
+      { discountAmount: 'desc' }, 
     ],
   });
 
-  // Filter out already used rules
+
   const usedRules = await prisma.subscriptionPricingUsage.findMany({
     where: {
       userId: userId,
@@ -1471,8 +1547,28 @@ const getApplicablePricingRulesForUser = async (
 
   const usedRuleIds = new Set(usedRules.map(u => u.pricingRuleId));
 
-  return applicableRules.filter(rule => !usedRuleIds.has(rule.id));
+ 
+  return applicableRules
+    .filter(rule => !usedRuleIds.has(rule.id))
+    .map(rule => {
+      const originalPrice = rule.subscriptionOffer.price;
+      let discountAmount = 0;
+
+      if (rule.discountPercent) {
+        discountAmount = (originalPrice * rule.discountPercent) / 100;
+      } else if (rule.discountAmount) {
+        discountAmount = rule.discountAmount;
+      }
+
+      return {
+        ...rule,
+        discountAmount, 
+      };
+    });
 };
+
+
+
 const getPaymentMethodFromSession = async (sessionId: string) => {
   try {
     const session = await stripe.checkout.sessions.retrieve(sessionId, {
