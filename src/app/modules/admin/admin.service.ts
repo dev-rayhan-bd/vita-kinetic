@@ -1649,8 +1649,58 @@ const trackSearch = async (searchTerm: string, category: string, userId?: string
 
 
 
+// const getSearchTrendsFromDb = async (options: ISearchAndFilterOptions) => {
+//   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+
+//   const whereConditions: any = {};
+
+//   if (options.categoryName) {
+//     whereConditions.category = options.categoryName.toUpperCase();
+//   }
+
+//   const topTrends = await prisma.searchLog.groupBy({
+//     by: ['searchTerm', 'category'],
+//     _count: {
+//       searchTerm: true,
+//     },
+//     where: whereConditions,
+//     orderBy: {
+//       _count: {
+//         searchTerm: 'desc',
+//       },
+//     },
+//     take: 10,
+//   });
+
+
+//   const validSortFields = ['searchTerm', 'category', 'createdAt'];
+//   const finalSortBy = validSortFields.includes(sortBy) ? sortBy : 'createdAt';
+
+//   const [logs, total] = await prisma.$transaction([
+//     prisma.searchLog.findMany({
+//       where: whereConditions,
+//       skip,
+//       take: Number(limit),
+//       orderBy: { [finalSortBy]: sortOrder }, 
+  
+//     }),
+//     prisma.searchLog.count({ where: whereConditions }),
+//   ]);
+
+//   return {
+//     mostSearched: topTrends.map(item => ({
+//       keyword: item.searchTerm,
+//       category: item.category,
+//       searchCount: item._count.searchTerm,
+//     })),
+//     history: formatPaginationResponse(logs, total, Number(page), Number(limit)),
+//   };
+// };
+
+
 const getSearchTrendsFromDb = async (options: ISearchAndFilterOptions) => {
   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+
 
   const whereConditions: any = {};
 
@@ -1658,11 +1708,24 @@ const getSearchTrendsFromDb = async (options: ISearchAndFilterOptions) => {
     whereConditions.category = options.categoryName.toUpperCase();
   }
 
+  if (options.startDate || options.endDate) {
+    whereConditions.createdAt = {};
+    if (options.startDate) {
+      const start = new Date(options.startDate as string);
+      start.setUTCHours(0, 0, 0, 0);
+      whereConditions.createdAt.gte = start;
+    }
+    if (options.endDate) {
+      const end = new Date(options.endDate as string);
+      end.setUTCHours(23, 59, 59, 999);
+      whereConditions.createdAt.lte = end;
+    }
+  }
+
+
   const topTrends = await prisma.searchLog.groupBy({
     by: ['searchTerm', 'category'],
-    _count: {
-      searchTerm: true,
-    },
+    _count: { searchTerm: true },
     where: whereConditions,
     orderBy: {
       _count: {
@@ -1681,8 +1744,8 @@ const getSearchTrendsFromDb = async (options: ISearchAndFilterOptions) => {
       where: whereConditions,
       skip,
       take: Number(limit),
-      orderBy: { [finalSortBy]: sortOrder }, 
-  
+      orderBy: { [finalSortBy]: sortOrder as any },
+   
     }),
     prisma.searchLog.count({ where: whereConditions }),
   ]);
@@ -1696,9 +1759,6 @@ const getSearchTrendsFromDb = async (options: ISearchAndFilterOptions) => {
     history: formatPaginationResponse(logs, total, Number(page), Number(limit)),
   };
 };
-
-
-
 
 
 export const adminService = {
