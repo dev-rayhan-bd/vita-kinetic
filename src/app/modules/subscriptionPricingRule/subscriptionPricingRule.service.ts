@@ -463,6 +463,165 @@ const deleteSubscriptionPricingRuleItemFromDb = async (
   return deletedItem;
 };
 
+// const getApplicablePricingRulesForTrainer = async (
+//   trainerId: string,
+//   subscriptionOfferId: string,
+// ) => {
+//   const trainer = await prisma.trainer.findUnique({
+//     where: { userId: trainerId },
+//   });
+
+//   if (!trainer) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'Trainer not found');
+//   }
+
+//   const now = new Date();
+
+//   // const applicableRules = await prisma.subscriptionPricingRule.findMany({
+//   //   where: {
+//   //     subscriptionOfferId: subscriptionOfferId,
+//   //     isActive: true,
+      
+//   //     OR: [
+//   //       // TIME_BASED rules
+//   //       {
+//   //         type: PricingRuleType.TIME_BASED,
+//   //         startDate: { lte: now },
+//   //         endDate: { gte: now },
+//   //       },
+//   //       // FIRST_COME rules with available slots
+//   //       {
+//   //         type: PricingRuleType.FIRST_COME,
+//   //         usageCount: { lt: prisma.subscriptionPricingRule.fields.maxSubscribers },
+//   //       },
+//   //       // SPECIFIC_TRAINER rules for this trainer
+//   //       {
+//   //         type: PricingRuleType.SPECIFIC_TRAINER,
+//   //         subscriptionPricingRuleTrainers: {
+//   //           some: { trainerId: trainerId },
+//   //         },
+//   //       },
+//   //       // REFERRAL rules
+//   //       {
+//   //         type: PricingRuleType.REFERRAL,
+//   //       },
+//   //     ],
+//   //   },
+//   //   include: {
+//   //     subscriptionOffer: {
+//   //       select: {
+//   //         id: true,
+//   //         title: true,
+//   //         price: true,
+//   //         planType: true,
+//   //       },
+//   //     },
+//   //   },
+//   //   orderBy: [
+//   //     { discountPercent: 'desc' },
+//   //     { discountAmount: 'desc' },
+//   //   ],
+//   // });
+
+//   // Check if trainer has already used each rule
+//   const applicableRules = await prisma.subscriptionPricingRule.findMany({
+//   where: {
+//     subscriptionOfferId: subscriptionOfferId,
+//     isActive: true,
+    
+   
+//     AND: [
+//       {
+//         OR: [
+//           { startDate: null },
+//           { startDate: { lte: now } }
+//         ]
+//       },
+//       {
+//         OR: [
+//           { endDate: null },
+//           { endDate: { gte: now } }
+//         ]
+//       }
+//     ],
+
+    
+//     OR: [
+//       { type: PricingRuleType.TIME_BASED },
+//       {
+//         type: PricingRuleType.FIRST_COME,
+//    //check limit end or not, if limit is null then also consider it as applicable
+//         OR: [
+//           { maxSubscribers: null },
+//           { 
+        
+//             usageCount: { lt: prisma.subscriptionPricingRule.fields.maxSubscribers as any } 
+//           }
+//         ]
+//       },
+//       {
+//         type: PricingRuleType.SPECIFIC_TRAINER,
+//         subscriptionPricingRuleTrainers: {
+//           some: { trainerId: trainerId },
+//         },
+//       },
+//       { type: PricingRuleType.REFERRAL },
+//     ],
+//   },
+//   include: {
+//     subscriptionOffer: {
+//       select: {
+//         id: true,
+//         title: true,
+//         price: true,
+//         planType: true,
+//       },
+//     },
+//   },
+//   orderBy: [
+//     { discountAmount: 'desc' }, 
+//     { createdAt: 'desc' }
+//   ],
+// });
+  
+  
+//   const usedRules = await prisma.subscriptionPricingUsage.findMany({
+//     where: {
+//       userId: trainerId,
+//       pricingRuleId: { in: applicableRules.map(r => r.id) },
+//     },
+//     select: { pricingRuleId: true },
+//   });
+
+//   const usedRuleIds = new Set(usedRules.map(u => u.pricingRuleId));
+
+//   return applicableRules
+//     .filter(rule => !usedRuleIds.has(rule.id))
+//     .map(rule => {
+//       const originalPrice = rule.subscriptionOffer.price;
+//       let discountedPrice = originalPrice;
+
+//       if (rule.discountPercent) {
+//         discountedPrice = originalPrice * (1 - rule.discountPercent / 100);
+//       } else if (rule.discountAmount) {
+//         discountedPrice = originalPrice - rule.discountAmount;
+//       }
+
+//       discountedPrice = Math.max(0, discountedPrice);
+
+//       return {
+//         ...rule,
+//         originalPrice,
+//         discountedPrice,
+//         savings: originalPrice - discountedPrice,
+//         remainingSlots:
+//           rule.maxSubscribers !== null
+//             ? Math.max(0, rule.maxSubscribers - rule.usageCount)
+//             : null,
+//       };
+//     });
+// };
+
 const getApplicablePricingRulesForTrainer = async (
   trainerId: string,
   subscriptionOfferId: string,
@@ -477,149 +636,96 @@ const getApplicablePricingRulesForTrainer = async (
 
   const now = new Date();
 
-  // const applicableRules = await prisma.subscriptionPricingRule.findMany({
-  //   where: {
-  //     subscriptionOfferId: subscriptionOfferId,
-  //     isActive: true,
-      
-  //     OR: [
-  //       // TIME_BASED rules
-  //       {
-  //         type: PricingRuleType.TIME_BASED,
-  //         startDate: { lte: now },
-  //         endDate: { gte: now },
-  //       },
-  //       // FIRST_COME rules with available slots
-  //       {
-  //         type: PricingRuleType.FIRST_COME,
-  //         usageCount: { lt: prisma.subscriptionPricingRule.fields.maxSubscribers },
-  //       },
-  //       // SPECIFIC_TRAINER rules for this trainer
-  //       {
-  //         type: PricingRuleType.SPECIFIC_TRAINER,
-  //         subscriptionPricingRuleTrainers: {
-  //           some: { trainerId: trainerId },
-  //         },
-  //       },
-  //       // REFERRAL rules
-  //       {
-  //         type: PricingRuleType.REFERRAL,
-  //       },
-  //     ],
-  //   },
-  //   include: {
-  //     subscriptionOffer: {
-  //       select: {
-  //         id: true,
-  //         title: true,
-  //         price: true,
-  //         planType: true,
-  //       },
-  //     },
-  //   },
-  //   orderBy: [
-  //     { discountPercent: 'desc' },
-  //     { discountAmount: 'desc' },
-  //   ],
-  // });
 
-  // Check if trainer has already used each rule
-  const applicableRules = await prisma.subscriptionPricingRule.findMany({
-  where: {
-    subscriptionOfferId: subscriptionOfferId,
-    isActive: true,
-    
-   
-    AND: [
-      {
-        OR: [
-          { startDate: null },
-          { startDate: { lte: now } }
-        ]
-      },
-      {
-        OR: [
-          { endDate: null },
-          { endDate: { gte: now } }
-        ]
-      }
-    ],
-
-    
-    OR: [
-      { type: PricingRuleType.TIME_BASED },
-      {
-        type: PricingRuleType.FIRST_COME,
-   //check limit end or not, if limit is null then also consider it as applicable
-        OR: [
-          { maxSubscribers: null },
-          { 
-        
-            usageCount: { lt: prisma.subscriptionPricingRule.fields.maxSubscribers as any } 
-          }
-        ]
-      },
-      {
-        type: PricingRuleType.SPECIFIC_TRAINER,
-        subscriptionPricingRuleTrainers: {
-          some: { trainerId: trainerId },
+  const potentialRules = await prisma.subscriptionPricingRule.findMany({
+    where: {
+      subscriptionOfferId: subscriptionOfferId,
+      isActive: true,
+     
+      AND: [
+        {
+          OR: [
+            { startDate: null },
+            { startDate: { lte: now } }
+          ]
+        },
+        {
+          OR: [
+            { endDate: null },
+            { endDate: { gte: now } }
+          ]
+        }
+      ],
+    },
+    include: {
+      subscriptionOffer: {
+        select: {
+          id: true,
+          title: true,
+          price: true,
+          planType: true,
         },
       },
-      { type: PricingRuleType.REFERRAL },
-    ],
-  },
-  include: {
-    subscriptionOffer: {
-      select: {
-        id: true,
-        title: true,
-        price: true,
-        planType: true,
-      },
+      subscriptionPricingRuleTrainers: {
+        select: { trainerId: true }
+      }
     },
-  },
-  orderBy: [
-    { discountAmount: 'desc' }, 
-    { createdAt: 'desc' }
-  ],
-});
-  
-  
+  });
+
+
   const usedRules = await prisma.subscriptionPricingUsage.findMany({
     where: {
       userId: trainerId,
-      pricingRuleId: { in: applicableRules.map(r => r.id) },
+      pricingRuleId: { in: potentialRules.map(r => r.id) },
     },
     select: { pricingRuleId: true },
   });
-
   const usedRuleIds = new Set(usedRules.map(u => u.pricingRuleId));
 
-  return applicableRules
-    .filter(rule => !usedRuleIds.has(rule.id))
-    .map(rule => {
-      const originalPrice = rule.subscriptionOffer.price;
-      let discountedPrice = originalPrice;
 
-      if (rule.discountPercent) {
-        discountedPrice = originalPrice * (1 - rule.discountPercent / 100);
-      } else if (rule.discountAmount) {
-        discountedPrice = originalPrice - rule.discountAmount;
+  const applicableRules = potentialRules
+    .filter(rule => {
+  
+      if (usedRuleIds.has(rule.id)) return false;
+
+   
+      if (rule.type === PricingRuleType.SPECIFIC_TRAINER) {
+        return rule.subscriptionPricingRuleTrainers.some(t => t.trainerId === trainerId);
       }
 
-      discountedPrice = Math.max(0, discountedPrice);
+  
+      if (rule.type === PricingRuleType.FIRST_COME && rule.maxSubscribers !== null) {
+        if (rule.usageCount >= rule.maxSubscribers) return false;
+      }
+
+      return true;
+    })
+    .map(rule => {
+      const originalPrice = rule.subscriptionOffer.price;
+      let savings = 0;
+
+   
+      if (rule.discountPercent) {
+        savings = (originalPrice * rule.discountPercent) / 100;
+      } else if (rule.discountAmount) {
+        savings = rule.discountAmount;
+      }
+
+      const discountedPrice = Math.max(0, originalPrice - savings);
 
       return {
         ...rule,
         originalPrice,
-        discountedPrice,
-        savings: originalPrice - discountedPrice,
-        remainingSlots:
-          rule.maxSubscribers !== null
-            ? Math.max(0, rule.maxSubscribers - rule.usageCount)
-            : null,
+        discountedPrice: Number(discountedPrice.toFixed(2)),
+        savings: Number(savings.toFixed(2)),
+        remainingSlots: rule.maxSubscribers !== null 
+          ? Math.max(0, rule.maxSubscribers - rule.usageCount) 
+          : null,
       };
     });
+
+
+  return applicableRules.sort((a, b) => b.savings - a.savings);
 };
 
 const applyPricingRule = async (
