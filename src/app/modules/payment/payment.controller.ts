@@ -1135,35 +1135,36 @@ case 'checkout.session.completed': {
         where: { stripeSubscriptionId: subscription.id },
       });
 
-      // if (paymentToUpdate?.paymentIntentId) {
-      //   try {
-      //     const refund = await stripe.refunds.create({
-      //       payment_intent: paymentToUpdate.paymentIntentId,
-      //     });
-      //     console.log('Refund created:', refund.id);
-      //   } catch (error) {
-      //     console.error('Refund creation failed:', error);
-      //   }
-      // }
+
 
       if (user) {
-        if (user?.role === UserRoleEnum.TRAINER) {
-          await prisma.user.update({
-            where: { id: user.id },
-            data: {
-              isSubscribed: false,
-              subscriptionEnd: new Date(),
-              subscriptionPlan: SubscriptionPlanStatus.FREE,
-            },
-          });
-        }
+      if (user.role === UserRoleEnum.TRAINER) {
+      await prisma.$transaction([
+
+        prisma.user.update({
+          where: { id: user.id },
+          data: {
+            isSubscribed: false,
+            subscriptionEnd: new Date(),
+            subscriptionPlan: SubscriptionPlanStatus.FREE,
+          },
+        }),
+     
+        prisma.product.updateMany({
+          where: { userId: user.id },
+          data: { isActive: false }
+        })
+      ]);
+      console.log(`🚫 Subscription deleted and products inactivated for trainer: ${user.email}`);
+    }
 
         await prisma.userSubscription.updateMany({
           where: {
             stripeSubscriptionId: subscription.id,
             paymentStatus: PaymentStatus.COMPLETED,
           },
-          data: { endDate: new Date(), paymentStatus: PaymentStatus.REFUNDED },
+          // data: { endDate: new Date(), paymentStatus: PaymentStatus.REFUNDED },
+           data: { endDate: new Date(), paymentStatus: PaymentStatus.CANCELLED },
         });
 
         await prisma.payment.updateMany({
@@ -1171,7 +1172,8 @@ case 'checkout.session.completed': {
             stripeSubscriptionId: subscription.id,
             status: PaymentStatus.COMPLETED,
           },
-          data: { status: PaymentStatus.REFUNDED },
+          // data: { status: PaymentStatus.REFUNDED },
+           data: { status: PaymentStatus.CANCELLED },
         });
 
         await prisma.order.updateMany({
@@ -1183,7 +1185,8 @@ case 'checkout.session.completed': {
             nextBillingDate: null,
             currentState: OrderStatus.CANCELLED,
             status: OrderStatus.CANCELLED,
-            paymentStatus: PaymentStatus.REFUNDED,
+            // paymentStatus: PaymentStatus.REFUNDED,
+            paymentStatus: PaymentStatus.CANCELLED,
           },
         });
 
@@ -1196,11 +1199,11 @@ case 'checkout.session.completed': {
             },
           },
           data: {
-            totalRevenue: {
-              decrement: subscription.items.data[0].price.unit_amount
-                ? subscription.items.data[0].price.unit_amount / 100
-                : 0,
-            },
+            // totalRevenue: {
+            //   decrement: subscription.items.data[0].price.unit_amount
+            //     ? subscription.items.data[0].price.unit_amount / 100
+            //     : 0,
+            // },
             activeClients: { decrement: 1 },
             totalPurchased: { decrement: 1 },
           },
@@ -1611,6 +1614,8 @@ case 'checkout.session.completed': {
 //   }
 //   break;
 // }
+
+
 case 'invoice.payment_succeeded': {
   const paidInvoice = event.data.object as any;
   const invoiceId = paidInvoice.id;
@@ -1766,19 +1771,25 @@ case 'invoice.payment_succeeded': {
           );
 
           // For trainers: Restrict access after max retry attempts
-          if (attemptCount >= maxAttempts) {
-            await prisma.user.update({
-              where: { id: user.id },
-              data: {
-                isSubscribed: false,
-                subscriptionPlan: SubscriptionPlanStatus.FREE,
-                subscriptionEnd: new Date(),
-              },
-            });
-            console.log(
-              `⛔ Trainer ${user.id} access RESTRICTED - max retry attempts exceeded`,
-            );
-          }
+         if (attemptCount >= maxAttempts) {
+
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id },
+      data: {
+        isSubscribed: false,
+        subscriptionPlan: SubscriptionPlanStatus.FREE,
+        subscriptionEnd: new Date(),
+      },
+    }),
+    prisma.product.updateMany({
+      where: { userId: user.id },
+      data: { isActive: false }
+    })
+  ]);
+  
+  console.log(`⛔ Trainer ${user.id} access & products RESTRICTED - payment failure`);
+}
         }
 
         // ================================================================
