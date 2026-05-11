@@ -1,5 +1,5 @@
 import prisma from '../../utils/prisma';
-import { UserRoleEnum, UserStatus } from '@prisma/client';
+import { PaymentStatus, UserRoleEnum, UserStatus } from '@prisma/client';
 import AppError from '../../errors/AppError';
 import httpStatus from 'http-status';
 import config from '../../../config';
@@ -673,6 +673,93 @@ const verifyOnboardingStatusFromStripe = async (userId: string) => {
 };
 
 
+const getAllPaymentsForAdminFromDb = async (options: ISearchAndFilterOptions) => {
+  const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+
+  const whereConditions: any = {};
+
+
+if (options.paymentType) {
+  const type = options.paymentType.toUpperCase();
+  if (type === 'SUBSCRIPTION') {
+
+    whereConditions.OR = [
+      { productId: null },
+      { productId: { isSet: false } as any } 
+    ];
+  } else if (type === 'PRODUCT') {
+
+    whereConditions.productId = { not: null };
+  }
+}
+
+
+  if (options.status) {
+    whereConditions.status = options.status as PaymentStatus;
+  }
+
+
+  if (options.searchTerm) {
+    whereConditions.user = {
+      OR: [
+        { fullName: { contains: options.searchTerm, mode: 'insensitive' } },
+        { email: { contains: options.searchTerm, mode: 'insensitive' } },
+      ],
+    };
+  }
+
+
+  if (options.startDate || options.endDate) {
+    whereConditions.paymentDate = {
+      ...(options.startDate && { gte: new Date(options.startDate) }),
+      ...(options.endDate && { lte: new Date(options.endDate) }),
+    };
+  }
+
+
+  const [payments, total] = await prisma.$transaction([
+    prisma.payment.findMany({
+      where: whereConditions,
+      skip,
+      take: Number(limit),
+      include: {
+        user: { select: { fullName: true, email: true, image: true } },
+        product: { select: { productName: true } },
+        order: {
+          include: {
+            trainer: { include: { user: { select: { fullName: true } } } }
+          }
+        }
+      },
+      orderBy: { [sortBy]: sortOrder },
+    }),
+    prisma.payment.count({ where: whereConditions }),
+  ]);
+
+
+  const formattedData = payments.map((p) => {
+    const isProduct = !!p.productId;
+    return {
+      id: p.id,
+      transactionId: p.paymentIntentId || p.invoiceId || "N/A",
+      amount: p.paymentAmount,
+      date: p.paymentDate,
+      status: p.status,
+      invoiceUrl: p.invoice,
+      paymentType: isProduct ? 'Product Sale' : 'Platform Subscription',
+      payer: {
+        name: p.user.fullName,
+        email: p.user.email,
+      },
+      recipient: isProduct 
+        ? (p.order as any)?.trainer?.user?.fullName || "Trainer" 
+        : "VitaKinetic (Admin)",
+      details: isProduct ? `Purchase: ${p.product?.productName}` : "Monthly Subscription Fee",
+    };
+  });
+
+  return formatPaginationResponse(formattedData, total, Number(page), Number(limit));
+}
 
 export const paymentService = {
   createPaymentIntoDb,
@@ -687,4 +774,5 @@ export const paymentService = {
   cancelPaymentRequestToStripe,
   getInvoicesByOrderIdFromDb,
   verifyOnboardingStatusFromStripe,
+  getAllPaymentsForAdminFromDb,
 };

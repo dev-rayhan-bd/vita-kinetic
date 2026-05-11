@@ -49,5 +49,9 @@ router.get(
   auth(),
   paymentController.checkTrainerPaymentStatus,
 );
-
+router.get(
+  '/admin/all-transactions',
+  auth(UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN),
+  paymentController.getAllPaymentsForAdmin
+);
 export const paymentRoutes = router;

@@ -33,6 +33,7 @@ export interface ISearchAndFilterOptions extends IPaginationOptions {
   filters?: Record<string, any>;
   postType?: 'all_trainers' | 'my_favorite_trainers';
   offset?: number | string;
+   paymentType?: 'SUBSCRIPTION' | 'PRODUCT'; 
  durationWeeksMin?: number | string;
   durationWeeksMax?: number | string;
   categoryName?: string;

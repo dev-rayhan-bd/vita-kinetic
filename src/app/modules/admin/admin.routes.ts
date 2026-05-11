@@ -4,6 +4,8 @@ import auth from '../../middlewares/auth';
 import validateRequest from '../../middlewares/validateRequest';
 import { adminController } from './admin.controller';
 import { adminValidation } from './admin.validation';
+import { multerUploadMultiple } from '../../utils/multipleFile';
+import { parseBody } from '../../middlewares/parseBody';
 
 const router = express.Router();
 
@@ -128,4 +130,29 @@ router.post(
   auth(UserRoleEnum.SUPER_ADMIN), 
   adminController.cleanupDatabase,
 );
+
+router.get(
+  '/search-trends',
+  auth(UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN),
+  adminController.getSearchTrends
+);
+
+
+router.patch(
+  '/update-user/:id',
+  auth(UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN),
+  multerUploadMultiple.single('image'), 
+  parseBody,                         
+  validateRequest(adminValidation.updateUserSchema),
+  adminController.updateUserFromAdmin
+);
+
+router.patch(
+  '/reset-password/:id',
+  auth(UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN),
+  validateRequest(adminValidation.resetPasswordSchema),
+  adminController.resetUserPasswordFromAdmin
+);
+
+
 export const adminRoutes = router;

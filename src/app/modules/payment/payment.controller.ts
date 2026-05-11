@@ -1978,11 +1978,30 @@ const verifyOnboardingStatus = catchAsync(async (req, res) => {
     data: result,
   });
 });
+
+
+
+const getAllPaymentsForAdmin = catchAsync(async (req, res) => {
+  const result = await paymentService.getAllPaymentsForAdminFromDb(
+    req.query as ISearchAndFilterOptions
+  );
+  
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'All transactions fetched successfully for Admin',
+    data: result.data,
+    meta: result.meta,
+  });
+});
+
+
 export const paymentController = {
   createPayment,
   createAccount,
   createNewAccount,
   cancelPaymentRequest,
+  getAllPaymentsForAdmin,
   // authorizedPaymentWithSaveCard,
   // capturePaymentRequest,
   getPaymentList,

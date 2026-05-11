@@ -68,6 +68,24 @@ const toggleProductStatus = async (productId: string) => {
     },
   });
 };
+
+
+
+const updateUserSchema = z.object({
+  body: z.object({
+    fullName: z.string().optional(),
+    phoneNumber: z.string().optional(),
+    role: z.enum(['ADMIN', 'TRAINER', 'MEMBER']).optional(),
+    status: z.enum(['ACTIVE', 'PENDING', 'BLOCKED']).optional(),
+  }),
+});
+
+const resetPasswordSchema = z.object({
+  body: z.object({
+    password: z.string().min(6, 'Password must be at least 6 characters long'),
+  }),
+});
+
 export const adminValidation = {
   createSchema,
   updateSchema,
@@ -75,4 +93,6 @@ export const adminValidation = {
   updateProductVisibilitySchema,
   createAdminSchema,
   updateTrainerCertificationStatusSchema,
+  updateUserSchema,
+  resetPasswordSchema,
 };

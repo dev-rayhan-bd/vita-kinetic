@@ -19,6 +19,7 @@ import { notificationService } from '../notification/notification.service';
 import prisma from '../../utils/prisma';
 
 import { deleteFileFromSpace } from '../../utils/deleteImage';
+import config from '../../../config';
 
 
 
@@ -1577,6 +1578,114 @@ const cleanupOrphanedTrainerData = async () => {
   return result;
 };
 
+
+
+
+const updateUserFromAdmin = async (targetUserId: string, payload: any) => {
+  const existingUser = await prisma.user.findUnique({ where: { id: targetUserId } });
+  if (!existingUser) {
+    throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+  }
+
+
+  if (payload.image && existingUser.image) {
+     await deleteFileFromSpace(existingUser.image);
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: targetUserId },
+    data: payload,
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      phoneNumber: true,
+      role: true,
+      status: true,
+      image: true,
+      isVerified: true,
+      isProfileComplete: true
+    },
+  });
+
+  return updatedUser;
+};
+
+const resetUserPasswordFromAdmin = async (targetUserId: string, payload: { password: string }) => {
+  const user = await prisma.user.findUnique({ where: { id: targetUserId } });
+  if (!user) {
+    throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+  }
+
+
+  const hashedPassword = await bcrypt.hash(
+    payload.password,
+    Number(config.bcrypt_salt_rounds) || 12
+  );
+
+  await prisma.user.update({
+    where: { id: targetUserId },
+    data: { password: hashedPassword },
+  });
+
+  return { message: 'Password reset successfully' };
+};
+
+
+// src/app/modules/admin/admin.service.ts
+
+// ১. সার্চ ডাটা সেভ করার ফাংশন
+const trackSearch = async (searchTerm: string, category: string, userId?: string) => {
+  if (!searchTerm || searchTerm.trim() === "") return;
+  
+  await prisma.searchLog.create({
+    data: {
+      searchTerm: searchTerm.toLowerCase().trim(),
+      category,
+      userId: userId || null
+    }
+  });
+};
+
+
+const getSearchTrendsFromDb = async () => {
+
+  const topSearches = await prisma.searchLog.groupBy({
+    by: ['searchTerm'],
+    _count: {
+      searchTerm: true
+    },
+    orderBy: {
+      _count: {
+        searchTerm: 'desc'
+      }
+    },
+    take: 10
+  });
+
+  const categoryStats = await prisma.searchLog.groupBy({
+    by: ['category'],
+    _count: {
+      category: true
+    }
+  });
+
+  return {
+    topSearches: topSearches.map(item => ({
+      term: item.searchTerm,
+      count: item._count.searchTerm
+    })),
+    categoryStats: categoryStats.map(item => ({
+      category: item.category,
+      count: item._count.category
+    }))
+  };
+};
+
+
+
+
+
 export const adminService = {
   toggleProductVisibilityFromDb,
   getDashboardStatsFromDb,
@@ -1599,4 +1708,7 @@ export const adminService = {
   deleteAdminItemFromDb,
   getAllUniqueCertOrgsFromDb,
   cleanupOrphanedTrainerData,
+  updateUserFromAdmin,
+  resetUserPasswordFromAdmin,
+  getSearchTrendsFromDb
 };

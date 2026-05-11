@@ -3,6 +3,7 @@ import sendResponse from '../../utils/sendResponse';
 import catchAsync from '../../utils/catchAsync';
 import { adminService } from './admin.service';
 import { ISearchAndFilterOptions } from '../../interface/pagination.type';
+import { uploadFileToS3 } from '../../utils/multipleFile';
 
 
 const getDashboardStats = catchAsync(async (req, res) => {
@@ -264,10 +265,55 @@ const cleanupDatabase = catchAsync(async (req, res) => {
     data: result,
   });
 });
+
+
+
+const updateUserFromAdmin = catchAsync(async (req, res) => {
+  const targetUserId = req.params.id;
+  const bodyData = req.body; 
+  const file = req.file;
+
+
+  if (file) {
+    const uploadedFile = await uploadFileToS3(file, 'user-profile-images');
+    bodyData.image = (uploadedFile as any).url || uploadedFile; 
+  }
+
+  const result = await adminService.updateUserFromAdmin(targetUserId, bodyData);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'User details updated successfully',
+    data: result,
+  });
+});
+
+const getSearchTrends = catchAsync(async (req, res) => {
+  const result = await adminService.getSearchTrendsFromDb();
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Search trends retrieved successfully',
+    data: result,
+  });
+});
+
+
+const resetUserPasswordFromAdmin = catchAsync(async (req, res) => {
+  const result = await adminService.resetUserPasswordFromAdmin(req.params.id, req.body);
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'User password has been reset',
+    data: result,
+  });
+});
 export const adminController = {
   toggleProductVisibility,
   getDashboardStats,
   getAllUsers,
+  getSearchTrends,
   getAUser,
   getAllTrainers,
   getAllPosts,
@@ -285,5 +331,7 @@ export const adminController = {
   updatePostStatus,
   deleteAdmin,
   getUniqueCertOrgs,
-  cleanupDatabase
+  cleanupDatabase,
+  updateUserFromAdmin,
+  resetUserPasswordFromAdmin,
 };
