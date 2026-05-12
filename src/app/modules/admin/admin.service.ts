@@ -1455,29 +1455,40 @@ const createAdminIntoDb = async (
 //   return updatedUser;
 // };
 
+// src/app/modules/admin/admin.service.ts
 
 const updateUserStatusIntoDb = async (userId: string) => {
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+  if (!user) {
+    throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+  }
+
 
   const newStatus = user.status === UserStatus.ACTIVE ? UserStatus.BLOCKED : UserStatus.ACTIVE;
 
   const result = await prisma.$transaction(async (tx) => {
+
     const updatedUser = await tx.user.update({
       where: { id: userId },
       data: { status: newStatus },
     });
 
-    if (newStatus === UserStatus.BLOCKED) {
+    if (user.role === UserRoleEnum.TRAINER) {
       await tx.product.updateMany({
         where: { userId: userId },
-        data: { isActive: false },
+        data: { 
+
+          isActive: newStatus === UserStatus.ACTIVE ? true : false 
+        },
       });
     }
 
     return updatedUser;
   });
 
+  const statusLabel = newStatus === UserStatus.ACTIVE ? 'unblocked' : 'blocked';
+  console.log(`✅ User ${user.email} has been ${statusLabel}. Products updated accordingly.`);
+  
   return result;
 };
 
