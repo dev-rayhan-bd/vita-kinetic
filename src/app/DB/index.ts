@@ -5,7 +5,7 @@ import prisma from '../utils/prisma';
 
 const superAdminData = {
   fullName: 'Super Admin',
-  email: 'nurullahasan.dev@gmail.com',
+  email: 'mikemerrit80@gmail.com',
   password: '',
   role: UserRoleEnum.SUPER_ADMIN,
   status: UserStatus.ACTIVE,
