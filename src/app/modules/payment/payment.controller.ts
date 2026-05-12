@@ -201,44 +201,7 @@ const handleWebHook = catchAsync(async (req: any, res: any) => {
   switch (event.type) {
   
 
-// case 'account.updated': {
-//   const account = event.data.object as any;
-//   const userId = account.metadata?.userId;
 
-//   console.log(`🔔 Webhook received for Account: ${account.id}, User: ${userId}`);
-
-
-//   if (account.details_submitted && account.charges_enabled) {
-//     if (!userId) {
-//       console.error('❌ Error: No userId found in account metadata!');
-//       break;
-//     }
-
-//     try {
-     
-//       const updatedUser = await prisma.user.update({
-//         where: {
-//           id: userId,
-//         },
-//         data: {
-//           onBoarding: true,
-//           stripeAccountUrl: null,
-//           isProfileComplete: true,
-//         },
-//       });
-
-//       console.log('✅ Database Updated Successfully for User:', updatedUser.id);
-//     } catch (error: any) {
-//       console.error('❌ Database Update Failed in Webhook:', error.message);
-//     }
-//   } else {
-//     console.log('⏳ Account update received but onboarding requirements not yet fully met.');
-//   }
-//   break;
-// }
-
-
-// payment.controller.ts
 
 case 'account.updated': {
   const account = event.data.object as any;
@@ -246,15 +209,15 @@ case 'account.updated': {
 
   console.log(`🔔 CONNECT WEBHOOK RECEIVED: ${stripeAccountId}`);
 
-  // লজিক: অনবোর্ডিং মানেই হলো details_submitted ট্রু হওয়া
+
   if (account.details_submitted) {
     try {
-      // আমরা প্রথমে চেক করি ডাটাবেসে এই stripeAccountId আছে কি না
+
       const user = await prisma.user.findFirst({
         where: {
           OR: [
             { stripeAccountId: stripeAccountId },
-            { id: account.metadata?.userId } // মেটাডাটা ব্যাকআপ হিসেবে
+            { id: account.metadata?.userId } 
           ]
         }
       });
@@ -280,225 +243,6 @@ case 'account.updated': {
 }
 
 
-
-// case 'checkout.session.completed': {
-//   const session = event.data.object as Stripe.Checkout.Session;
-//   const userId = session.metadata?.userId;
-//   const productId = session.metadata?.productId;
-  
-
-//   const amountTotal = session.amount_total ? session.amount_total / 100 : 0;
-
-//   if (!userId || !productId) {
-//     console.error('⚠️ Webhook Error: userId or productId missing in session metadata');
-//     break;
-//   }
-
-//   try {
-  
-//     const order = await prisma.order.findFirst({
-//       where: { 
-//         userId, 
-//         productId, 
-//         paymentStatus: PaymentStatus.PENDING 
-//       },
-//       orderBy: { createdAt: 'desc' },
-//     });
-
-//     if (order) {
-
-//       let invoiceUrl = null;
-//       try {
-//         if (session.mode === 'subscription') {
-//           const stripeSub = await stripe.subscriptions.retrieve(session.subscription as string, { 
-//             expand: ['latest_invoice'] 
-//           });
-//           invoiceUrl = (stripeSub.latest_invoice as Stripe.Invoice)?.hosted_invoice_url;
-//         } else {
-//           const paymentIntent = await stripe.paymentIntents.retrieve(session.payment_intent as string, { 
-//             expand: ['latest_charge'] 
-//           });
-//           invoiceUrl = (paymentIntent.latest_charge as Stripe.Charge)?.receipt_url;
-//         }
-//       } catch (stripeErr) {
-//         console.warn('⚠️ Webhook: Could not retrieve invoice URL, continuing without it.');
-//       }
-
-
-//       await prisma.$transaction([
-      
-//         prisma.order.update({
-//           where: { id: order.id },
-//           data: { 
-//             paymentStatus: PaymentStatus.COMPLETED, 
-//             status: OrderStatus.COMPLETED, 
-//             invoice: invoiceUrl 
-//           }
-//         }),
-        
-    
-//         prisma.payment.create({
-//           data: {
-//             userId, 
-//             orderId: order.id, 
-//             productId,
-//             paymentAmount: amountTotal,
-//             amountProvider: session.customer as string || 'Stripe',
-//             status: PaymentStatus.COMPLETED,
-//             invoice: invoiceUrl,
-//             stripeSubscriptionId: session.subscription as string || null,
-//             paymentDate: new Date()
-//           }
-//         }),
-        
-//         prisma.product.update({
-//           where: { id: productId },
-//           data: {
-//             totalPurchased: { increment: 1 }, 
-//             totalRevenue: { increment: amountTotal }, 
-//             activeClients: { increment: 1 }
-//           }
-//         })
-//       ]);
-
-     
-//       if (order.trainerId) {
-//         try {
-//           await transferToTrainerAccount({
-//             orderId: order.id,
-//             trainerId: order.trainerId,
-//             amount: session.amount_total || 0, // cents
-//             paymentIntentId: session.payment_intent as string || `sub_${session.id}`,
-//             reason: `Direct payment for product: ${productId}`
-//           });
-//           console.log(`✅ Funds transferred to trainer: ${order.trainerId}`);
-//         } catch (transferErr: any) {
-//           console.error(`❌ Trainer Transfer Failed for order ${order.id}:`, transferErr.message);
-//         }
-//       }
-
-    
-//       await notificationService.sendNotification(
-//         'Purchase Successful', 
-//         `Your purchase for the product has been completed successfully.`, 
-//         userId
-//       );
-
-//       console.log(`✅ Webhook: Order ${order.id} processed. Product stats and revenue updated.`);
-//     } else {
-//       console.warn(`⚠️ Webhook: No pending order found for User: ${userId}, Product: ${productId}`);
-//     }
-//   } catch (error: any) {
-//     console.error('❌ Webhook Critical Error:', error.message);
-//   }
-//   break;
-// }
-
-/*
-tested chekout session completed and account updated webhooks, both are working fine. but ekhane ref update hocce na user sub crete hocce na
-*/
-
-//  case 'checkout.session.completed': {
-//   const session = event.data.object as Stripe.Checkout.Session;
-//   const userId = session.metadata?.userId;
-//   const productId = session.metadata?.productId;
-//   const amountTotal = session.amount_total ? session.amount_total / 100 : 0;
-
-//   if (!userId || !productId) break;
-
-//   try {
-//     const order = await prisma.order.findFirst({
-//       where: { userId, productId, paymentStatus: PaymentStatus.PENDING },
-//       orderBy: { createdAt: 'desc' },
-//     });
-
-//     if (order) {
-   
-//       let invoiceUrl = null;
-//       try {
-//         if (session.mode === 'subscription') {
-//           const stripeSub = await stripe.subscriptions.retrieve(session.subscription as string, { 
-//             expand: ['latest_invoice'] 
-//           });
-//           invoiceUrl = (stripeSub.latest_invoice as Stripe.Invoice)?.hosted_invoice_url;
-//         } else {
-//           const paymentIntent = await stripe.paymentIntents.retrieve(session.payment_intent as string, { 
-//             expand: ['latest_charge'] 
-//           });
-//           invoiceUrl = (paymentIntent.latest_charge as Stripe.Charge)?.receipt_url;
-//         }
-//       } catch (stripeErr) {
-//         console.warn('⚠️ Webhook: Could not retrieve invoice URL.');
-//       }
-
-   
-//       await prisma.$transaction([
-//         prisma.order.update({
-//           where: { id: order.id },
-//           data: { 
-//             paymentStatus: PaymentStatus.COMPLETED, 
-//             status: OrderStatus.COMPLETED, 
-//             invoice: invoiceUrl 
-//           }
-//         }),
-//         prisma.payment.create({
-//           data: {
-//             userId, orderId: order.id, productId,
-//             paymentAmount: amountTotal,
-//             amountProvider: session.customer as string || 'Stripe',
-//             status: PaymentStatus.COMPLETED,
-//             invoice: invoiceUrl,
-//             stripeSubscriptionId: session.subscription as string || null,
-//             paymentDate: new Date()
-//           }
-//         }),
-//         prisma.product.update({
-//           where: { id: productId },
-//           data: {
-//             totalPurchased: { increment: 1 }, 
-//             totalRevenue: { increment: amountTotal }, 
-//             activeClients: { increment: 1 }
-//           }
-//         })
-//       ]);
-
-
-//       if (session.mode === 'subscription' && session.subscription) {
-//         try {
-//           const subscriptionId = session.subscription as string;
-//           //  (Purchase Date + Duration Weeks)
-//           const cancelAtTimestamp = Math.floor(
-//             (new Date(order.createdAt).getTime() + (order.durationWeeks * 7 * 24 * 60 * 60 * 1000)) / 1000
-//           );
-
-//           await stripe.subscriptions.update(subscriptionId, {
-//             cancel_at: cancelAtTimestamp,
-//           });
-//           console.log(`✅ Subscription ${subscriptionId} scheduled to auto-cancel.`);
-//         } catch (subErr: any) {
-//           console.error('❌ Failed to set cancel_at date:', subErr.message);
-//         }
-//       }
-
-   
-//       if (order.trainerId) {
-//         await transferToTrainerAccount({
-//           orderId: order.id,
-//           trainerId: order.trainerId,
-//           amount: session.amount_total || 0,
-//           paymentIntentId: session.payment_intent as string || `sub_${session.id}`,
-//           reason: `Payment for product purchase`
-//         });
-//       }
-
-//       await notificationService.sendNotification('Purchase Successful', `Your purchase has been completed.`, userId);
-//       console.log('✅ Webhook: Everything updated successfully!');
-//     }
-//   } catch (error: any) {
-//     console.error('❌ Webhook Critical Error:', error.message);
-//   }
-//   break;
-// }
 
 
 
@@ -649,6 +393,9 @@ const user = await prisma.user.findUnique({
   }
   break;
 }
+
+
+
     case 'charge.updated': {
       const charge = event.data.object as Stripe.Charge;
 
@@ -1695,8 +1442,45 @@ case 'invoice.payment_succeeded': {
       }
     });
 
-    if (productOrder) {
+    // if (productOrder) {
 
+    //   await prisma.payment.create({
+    //     data: {
+    //       userId: user.id,
+    //       orderId: productOrder.id,
+    //       productId: productOrder.productId,
+    //       paymentIntentId: paymentIntentId || `sub_pi_${invoiceId}`,
+    //       invoiceId: invoiceId,
+    //       stripeSubscriptionId: subscriptionId || null,
+    //       paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0,
+    //       amountProvider: stripeCustomerId,
+    //       status: PaymentStatus.COMPLETED,
+    //       invoice: paidInvoice.hosted_invoice_url || '',
+    //     },
+    //   });
+
+    //   let nextDate = new Date();
+    //   if (productOrder.invoiceFrequency === 'WEEKLY') nextDate.setDate(nextDate.getDate() + 7);
+    //   else if (productOrder.invoiceFrequency === 'MONTHLY') nextDate.setMonth(nextDate.getMonth() + 1);
+
+
+    //   await prisma.order.update({
+    //     where: { id: productOrder.id },
+    //     data: { nextBillingDate: nextDate, invoice: paidInvoice.hosted_invoice_url },
+    //   });
+    //   console.log(`✅ Member Product Renewed: ${user.email}`);
+    // } 
+      // =================================================================
+    // SCENARIO A: member product subscription renewal (has Order) - sync next billing date with Stripe to fix date mismatch issue
+    // =================================================================
+    if (productOrder) {
+      console.log(`📝 Processing Product Renewal for Order: ${productOrder.id}`);
+
+   
+      const stripeSub = await stripe.subscriptions.retrieve(subscriptionId);
+      const nextBillingDateFromStripe = new Date((stripeSub as any).current_period_end * 1000);
+
+   
       await prisma.payment.create({
         data: {
           userId: user.id,
@@ -1712,18 +1496,21 @@ case 'invoice.payment_succeeded': {
         },
       });
 
-      let nextDate = new Date();
-      if (productOrder.invoiceFrequency === 'WEEKLY') nextDate.setDate(nextDate.getDate() + 7);
-      else if (productOrder.invoiceFrequency === 'MONTHLY') nextDate.setMonth(nextDate.getMonth() + 1);
-
       await prisma.order.update({
         where: { id: productOrder.id },
-        data: { nextBillingDate: nextDate, invoice: paidInvoice.hosted_invoice_url },
+        data: { 
+          nextBillingDate: nextBillingDateFromStripe, 
+          invoice: paidInvoice.hosted_invoice_url 
+        },
       });
-      console.log(`✅ Member Product Renewed: ${user.email}`);
+
+      console.log(`✅ Member Product Renewed: ${user.email} | Next Date: ${nextBillingDateFromStripe}`);
     } 
+    
+    
     else {
-  
+   const stripeSub: any = await stripe.subscriptions.retrieve(subscriptionId);
+      const newSubscriptionEnd = new Date(stripeSub.current_period_end * 1000);
       await prisma.payment.create({
         data: {
           userId: user.id,
@@ -1738,8 +1525,15 @@ case 'invoice.payment_succeeded': {
 
       await prisma.user.update({
         where: { id: user.id },
-        data: { isSubscribed: true },
+        // data: { isSubscribed: true },
+  data: { 
+          isSubscribed: true,
+          subscriptionEnd: newSubscriptionEnd, 
+          stripeSubscriptionId: subscriptionId 
+        },
       });
+
+
       if (user?.email) {
   await emailSender(
     "Purchase Confirmation & Invoice",
