@@ -1435,25 +1435,60 @@ const createAdminIntoDb = async (
   return newAdmin;
 };
 
-const updateUserStatusIntoDb = async (userId: string) => {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-  });
-  if (!user) {
-    throw new AppError(httpStatus.NOT_FOUND, 'User not found');
-  }
-  const newStatus =
-    user.status === UserStatus.ACTIVE ? UserStatus.BLOCKED : UserStatus.ACTIVE;
+// const updateUserStatusIntoDb = async (userId: string) => {
+//   const user = await prisma.user.findUnique({
+//     where: { id: userId },
+//   });
+//   if (!user) {
+//     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+//   }
+//   const newStatus =
+//     user.status === UserStatus.ACTIVE ? UserStatus.BLOCKED : UserStatus.ACTIVE;
 
-  const updatedUser = await prisma.user.update({
-    where: { id: userId },
-    data: { status: newStatus },
+//   const updatedUser = await prisma.user.update({
+//     where: { id: userId },
+//     data: { status: newStatus },
+//   });
+//   if (!updatedUser) {
+//     throw new AppError(httpStatus.BAD_REQUEST, 'Failed to update user status');
+//   }
+//   return updatedUser;
+// };
+
+
+const updateUserStatusIntoDb = async (userId: string) => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+
+  const newStatus = user.status === UserStatus.ACTIVE ? UserStatus.BLOCKED : UserStatus.ACTIVE;
+
+  const result = await prisma.$transaction(async (tx) => {
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: { status: newStatus },
+    });
+
+    if (newStatus === UserStatus.BLOCKED) {
+      await tx.product.updateMany({
+        where: { userId: userId },
+        data: { isActive: false },
+      });
+    }
+
+    return updatedUser;
   });
-  if (!updatedUser) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'Failed to update user status');
-  }
-  return updatedUser;
+
+  return result;
 };
+
+
+
+
+
+
+
+
+
 
 const updatePostStatusIntoDb = async (userId: string, postId: string) => {
   const post = await prisma.post.findUnique({

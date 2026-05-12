@@ -263,10 +263,20 @@ const getProductListFromDb = async (options?: ISearchAndFilterOptions) => {
     ? (Number(options.page) - 1) * limit
     : Number(options?.offset || 0);
 
-  const whereClause: any = {
-    isActive: true,
-    status: ProductStatus.ACTIVE,
+  // const whereClause: any = {
+  //   isActive: true,
+  //   status: ProductStatus.ACTIVE,
+  // };
+ const whereClause: any = {
+    isActive: true,              
+    status: ProductStatus.ACTIVE, 
+    user: {
+      status: UserStatus.ACTIVE,  
+      isDeleted: false,        
+      isSubscribed: true,        
+    }
   };
+
 
   if (options?.searchTerm) {
       adminService.trackSearch(options.searchTerm, "PRODUCT");
