@@ -4,6 +4,7 @@ import prisma from "../../utils/prisma";
 import { UserStatus } from "@prisma/client";
 import { calculatePagination, formatPaginationResponse } from "../../utils/pagination";
 import { ISearchAndFilterOptions } from "../../interface/pagination.type";
+import { notificationService } from "../notification/notification.service";
 
 
 
@@ -12,17 +13,52 @@ import { ISearchAndFilterOptions } from "../../interface/pagination.type";
 
 
 const deleteInappropriateMessage = async (chatId: string) => {
-  return await prisma.chat.delete({
-    where: { id: chatId },
+
+  const relatedReports = await prisma.chatReport.findMany({
+    where: { chatId: chatId }
   });
+
+
+  const chatMessage = await prisma.chat.findUnique({ where: { id: chatId } });
+  if (chatMessage && chatMessage.senderId) {
+    await notificationService.sendNotification(
+      "Content Removed",
+      "One of your messages was removed for violating our community guidelines.",
+      chatMessage.senderId,
+      JSON.stringify({ type: 'CONTENT_REMOVED' })
+    );
+  }
+
+
+  await prisma.chat.delete({ where: { id: chatId } });
+
+
+  for (const report of relatedReports) {
+    await notificationService.sendNotification(
+      "Report Outcome",
+      "The content you reported has been removed. Thank you for your feedback.",
+      report.reporterId,
+      JSON.stringify({ type: 'ACTION_TAKEN' })
+    );
+  }
 };
 
 
 const blockUser = async (targetUserId: string) => {
-  return await prisma.user.update({
+  const updatedUser = await prisma.user.update({
     where: { id: targetUserId },
     data: { status: UserStatus.BLOCKED },
   });
+
+
+  await notificationService.sendNotification(
+    "Account Suspended",
+    "Your account has been suspended due to multiple violations of our terms.",
+    targetUserId,
+    JSON.stringify({ type: 'ACCOUNT_BLOCKED' })
+  );
+
+  return updatedUser;
 };
 
 
@@ -54,7 +90,7 @@ const reportMessage = async (userId: string, data: { reportedUserId: string, cha
     throw new AppError(httpStatus.BAD_REQUEST, "Invalid report reason ID");
   }
 
-  return await prisma.chatReport.create({
+const report = await prisma.chatReport.create({
     data: {
       reporterId: userId,
       reportedUserId: data.reportedUserId,
@@ -62,6 +98,15 @@ const reportMessage = async (userId: string, data: { reportedUserId: string, cha
       reasonId: data.reasonId,
     },
   });
+
+  await notificationService.sendNotification(
+    "Report Received",
+    "Thank you for reporting. Our team is reviewing the issue.",
+    userId,
+    JSON.stringify({ type: 'REPORT_SUBMITTED', reportId: report.id })
+  );
+
+  return report;
 };
 
 
@@ -70,47 +115,24 @@ const reportMessage = async (userId: string, data: { reportedUserId: string, cha
 
 
 const updateReportStatus = async (id: string, status: any) => {
-  return await prisma.chatReport.update({
+  const report = await prisma.chatReport.update({
     where: { id },
-    data: { status }
+    data: { status },
+    include: { reporter: true } 
   });
+
+ 
+  if (status === 'RESOLVED') {
+    await notificationService.sendNotification(
+      "Report Update",
+      "We have reviewed your report and taken necessary action. Thank you for keeping our community safe.",
+      report.reporterId,
+      JSON.stringify({ type: 'REPORT_RESOLVED', reportId: report.id })
+    );
+  }
+
+  return report;
 };
-
-// const getAllReportsFromDb = async (options: ISearchAndFilterOptions) => {
-//   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
-
-//   const whereConditions: any = {};
-
-//   // Status Filter
-//   if (options.status) {
-//     whereConditions.status = options.status;
-//   }
-
-//   // Date Filter
-//   if (options.startDate || options.endDate) {
-//     whereConditions.createdAt = {
-//       ...(options.startDate && { gte: new Date(options.startDate) }),
-//       ...(options.endDate && { lte: new Date(options.endDate) }),
-//     };
-//   }
-
-//   const [result, total] = await Promise.all([
-//     prisma.chatReport.findMany({
-//       where: whereConditions,
-//       skip,
-//       take: limit,
-//       orderBy: { [sortBy]: sortOrder },
-//       include: {
-//         reporter: { select: { fullName: true, email: true, image: true } },
-//         reportedUser: { select: { fullName: true, email: true, image: true } },
-//         reportReason: { select: { title: true } },
-//       },
-//     }),
-//     prisma.chatReport.count({ where: whereConditions }),
-//   ]);
-
-//   return formatPaginationResponse(result, total, page, limit);
-// };
 
 const getAllReportsFromDb = async (options: ISearchAndFilterOptions) => {
 
