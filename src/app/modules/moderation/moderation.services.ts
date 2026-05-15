@@ -76,22 +76,68 @@ const updateReportStatus = async (id: string, status: any) => {
   });
 };
 
+// const getAllReportsFromDb = async (options: ISearchAndFilterOptions) => {
+//   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
+
+//   const whereConditions: any = {};
+
+//   // Status Filter
+//   if (options.status) {
+//     whereConditions.status = options.status;
+//   }
+
+//   // Date Filter
+//   if (options.startDate || options.endDate) {
+//     whereConditions.createdAt = {
+//       ...(options.startDate && { gte: new Date(options.startDate) }),
+//       ...(options.endDate && { lte: new Date(options.endDate) }),
+//     };
+//   }
+
+//   const [result, total] = await Promise.all([
+//     prisma.chatReport.findMany({
+//       where: whereConditions,
+//       skip,
+//       take: limit,
+//       orderBy: { [sortBy]: sortOrder },
+//       include: {
+//         reporter: { select: { fullName: true, email: true, image: true } },
+//         reportedUser: { select: { fullName: true, email: true, image: true } },
+//         reportReason: { select: { title: true } },
+//       },
+//     }),
+//     prisma.chatReport.count({ where: whereConditions }),
+//   ]);
+
+//   return formatPaginationResponse(result, total, page, limit);
+// };
+
 const getAllReportsFromDb = async (options: ISearchAndFilterOptions) => {
+
   const { page, limit, skip, sortBy, sortOrder } = calculatePagination(options);
 
   const whereConditions: any = {};
 
-  // Status Filter
+
   if (options.status) {
     whereConditions.status = options.status;
   }
 
-  // Date Filter
+
   if (options.startDate || options.endDate) {
-    whereConditions.createdAt = {
-      ...(options.startDate && { gte: new Date(options.startDate) }),
-      ...(options.endDate && { lte: new Date(options.endDate) }),
-    };
+    whereConditions.createdAt = {};
+    
+    if (options.startDate) {
+      const start = new Date(options.startDate as string);
+      start.setHours(0, 0, 0, 0);
+      whereConditions.createdAt.gte = start;
+    }
+    
+    if (options.endDate) {
+      const end = new Date(options.endDate as string);
+      end.setHours(23, 59, 59, 999);
+      whereConditions.createdAt.lte = end;
+    }
   }
 
   const [result, total] = await Promise.all([
@@ -99,7 +145,10 @@ const getAllReportsFromDb = async (options: ISearchAndFilterOptions) => {
       where: whereConditions,
       skip,
       take: limit,
-      orderBy: { [sortBy]: sortOrder },
+   
+      orderBy: {
+        [sortBy]: sortOrder, 
+      },
       include: {
         reporter: { select: { fullName: true, email: true, image: true } },
         reportedUser: { select: { fullName: true, email: true, image: true } },
@@ -111,8 +160,6 @@ const getAllReportsFromDb = async (options: ISearchAndFilterOptions) => {
 
   return formatPaginationResponse(result, total, page, limit);
 };
-
-
 
 
 
