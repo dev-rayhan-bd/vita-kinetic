@@ -830,7 +830,7 @@ model Chat {
   sender   User  @relation("SenderRelation", fields: [senderId], references: [id])
   receiver User? @relation("ReceiverRelation", fields: [receiverId], references: [id]) // Optional for group chats
   room     Room  @relation(fields: [roomId], references: [id])
-
+ chatReports ChatReport[] 
   @@map("chats")
 }
 
@@ -1197,7 +1197,7 @@ model ChatReport {
   reporter      User         @relation("ReporterRelation", fields: [reporterId], references: [id])
   reportedUser  User         @relation("ReportedUserRelation", fields: [reportedUserId], references: [id])
   reportReason  ReportReason @relation(fields: [reasonId], references: [id])
-  
+    chat          Chat?        @relation(fields: [chatId], references: [id])
   @@map("chat_reports")
 }
 

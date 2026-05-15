@@ -153,6 +153,7 @@ const getAllReportsFromDb = async (options: ISearchAndFilterOptions) => {
         reporter: { select: { fullName: true, email: true, image: true } },
         reportedUser: { select: { fullName: true, email: true, image: true } },
         reportReason: { select: { title: true } },
+       chat: true 
       },
     }),
     prisma.chatReport.count({ where: whereConditions }),
