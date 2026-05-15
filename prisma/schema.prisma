@@ -89,7 +89,8 @@ model User {
   disclaimers                Disclaimer[]
   websiteVisitors            WebsiteVisitor[]
   trainerCertifications      TrainerCertification[]
-
+reportsMade     ChatReport[] @relation("ReporterRelation")
+reportsReceived ChatReport[] @relation("ReportedUserRelation")
   @@map("users")
 }
 
@@ -1182,4 +1183,31 @@ model ForbiddenWord {
   updatedAt DateTime @updatedAt
 
   @@map("forbidden_words")
+}
+model ChatReport {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  reporterId      String   @db.ObjectId
+  reportedUserId  String   @db.ObjectId
+  chatId          String?  @db.ObjectId
+  reasonId        String   @db.ObjectId
+  status          SupportStatus @default(OPEN) // OPEN, IN_PROGRESS, RESOLVED, CLOSED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  reporter      User         @relation("ReporterRelation", fields: [reporterId], references: [id])
+  reportedUser  User         @relation("ReportedUserRelation", fields: [reportedUserId], references: [id])
+  reportReason  ReportReason @relation(fields: [reasonId], references: [id])
+  
+  @@map("chat_reports")
+}
+
+
+model ReportReason {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  title     String   @unique 
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  reports   ChatReport[]
+  @@map("report_reasons")
 }

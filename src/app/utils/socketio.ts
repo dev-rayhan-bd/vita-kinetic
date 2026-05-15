@@ -47,22 +47,24 @@ export function setupSocketIO(server: HTTPServer) {
           socket.emit('error', { message: 'Receiver ID or message is required' });
           return;
         }
-        // -----------------------------------------------
- const messageContent = payload.message.toLowerCase();
-    const forbiddenWords = getForbiddenWords(); 
+ // ================= MESSAGE MODERATION START =================
+    const forbiddenWords = getForbiddenWords();
+    const incomingMessage = payload.message.toLowerCase();
 
-    // moderate message content against forbidden words
-    const isOffensive = forbiddenWords.some(word => messageContent.includes(word));
 
-    if (isOffensive) {
+    const hasForbiddenContent = forbiddenWords.some(word => 
+      incomingMessage.includes(word.toLowerCase())
+    );
+
+    if (hasForbiddenContent) {
+ 
       socket.emit('error', { 
-        message: 'Your message contains prohibited language and cannot be sent.' 
+        message: 'Message blocked! Your message contains prohibited language.' 
       });
-      console.warn(`🚫 Blocked offensive message from user: ${id}`);
+      console.warn(`🚫 Prohibited message blocked from User ID: ${id}`);
       return; 
     }
-
-    // ----------------------------------
+    // ================= MESSAGE MODERATION END =================
         // Prevent self-messaging
         if (payload.receiverId === id) {
           socket.emit('error', { message: 'Cannot send message to yourself' });
