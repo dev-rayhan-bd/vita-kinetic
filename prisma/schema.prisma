@@ -1174,3 +1174,12 @@ model SearchLog {
 
   @@map("search_logs")
 }
+
+model ForbiddenWord {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  word      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("forbidden_words")
+}

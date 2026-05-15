@@ -6,6 +6,7 @@ import { UserRoleEnum } from '@prisma/client';
 import { notificationService } from '../modules/notification/notification.service';
 import emailSender from './emailSender';
 import config from '../../config';
+import { getForbiddenWords } from './forbiddenWordsCache';
 
 const onlineUsers = new Set<string>();
 const userSockets = new Map<string, Socket>();
@@ -41,11 +42,27 @@ export function setupSocketIO(server: HTTPServer) {
 
     socket.on('message', async payload => {
       try {
+
         if (!payload.receiverId || !payload.message) {
           socket.emit('error', { message: 'Receiver ID or message is required' });
           return;
         }
+        // -----------------------------------------------
+ const messageContent = payload.message.toLowerCase();
+    const forbiddenWords = getForbiddenWords(); 
 
+    // moderate message content against forbidden words
+    const isOffensive = forbiddenWords.some(word => messageContent.includes(word));
+
+    if (isOffensive) {
+      socket.emit('error', { 
+        message: 'Your message contains prohibited language and cannot be sent.' 
+      });
+      console.warn(`🚫 Blocked offensive message from user: ${id}`);
+      return; 
+    }
+
+    // ----------------------------------
         // Prevent self-messaging
         if (payload.receiverId === id) {
           socket.emit('error', { message: 'Cannot send message to yourself' });

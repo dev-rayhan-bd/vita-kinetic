@@ -4,6 +4,7 @@ import seedSuperAdmin from './app/DB';
 import config from './config';
 // import { setupWebSocket } from './app/utils/websocket';
 import { setupSocketIO } from './app/utils/socketio';
+import { loadForbiddenWords } from './app/utils/forbiddenWordsCache';
 
 const port = config.port || 5000;
 
@@ -12,7 +13,7 @@ async function main() {
     console.log('Sever is running on port ', port);
     seedSuperAdmin();
   });
-
+ await loadForbiddenWords(); 
   // setupWebSocket(server);
   setupSocketIO(server);
 

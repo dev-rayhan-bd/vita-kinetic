@@ -39,6 +39,7 @@ import { disclaimerRoutes } from '../modules/disclaimer/disclaimer.routes';
 import { NotificationRoutes } from '../modules/notification/notification.routes';
 import { paymentRoutes } from '../modules/payment/payment.routes';
 import { visitorRoutes } from '../modules/visitor/visitor.routes';
+import { forbiddenWordRoutes } from '../modules/forbiddenWord/forbiddenWord.routes';
 
 const router = express.Router();
 
@@ -207,6 +208,10 @@ const moduleRoutes = [
   {
     path: '/visitors',
     route: visitorRoutes,
+  },
+   {
+    path: '/forbidden-words',
+    route: forbiddenWordRoutes,
   },
 ];
 
