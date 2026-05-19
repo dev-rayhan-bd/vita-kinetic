@@ -76,10 +76,25 @@ const getReportReasons = async () => {
   });
 };
 
-const deleteReportReason = async (id: string) => {
-  return await prisma.reportReason.delete({ where: { id } });
-};
 
+const deleteReportReason = async (id: string) => {
+
+  const isUsed = await prisma.chatReport.findFirst({
+    where: { reasonId: id }
+  });
+
+  if (isUsed) {
+
+    throw new AppError(
+      httpStatus.BAD_REQUEST, 
+      "This reason cannot be deleted because it is already linked to existing reports"
+    );
+  }
+
+  return await prisma.reportReason.delete({
+    where: { id }
+  });
+};
 const reportMessage = async (userId: string, data: { reportedUserId: string, chatId?: string, reasonId: string }) => {
 
   const reasonExists = await prisma.reportReason.findUnique({
