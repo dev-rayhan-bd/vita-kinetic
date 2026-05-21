@@ -57,7 +57,10 @@ const getDashboardStatsFromDb = async (
   const subscriptionPayments = await prisma.payment.findMany({
     where: {
       status: PaymentStatus.COMPLETED,
-          paymentIntentId: { not: null },
+        paymentIntentId: { 
+    not: null,
+    isSet: true 
+  },
       createdAt: { gte: earningsYearStart, lte: earningsYearEnd },
 
       OR: [
