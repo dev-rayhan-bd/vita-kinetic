@@ -253,7 +253,7 @@ case 'checkout.session.completed': {
   const productId = session.metadata?.productId;
   const subscriptionOfferId = session.metadata?.subscriptionOfferId; 
   const referralIdFromMeta = session.metadata?.referralId;
-  const amountTotal = session.amount_total ? session.amount_total / 100 : 0;
+  // const amountTotal = session.amount_total ? session.amount_total / 100 : 0;
 const user = await prisma.user.findUnique({
     where: { id: userId },
   });
@@ -310,15 +310,34 @@ const user = await prisma.user.findUnique({
           }
         } catch (e) { console.warn('Invoice URL fetch failed'); }
 
+
+
+  if (session.payment_status !== 'paid') {
+    break; 
+  }
+
+  const actualPaidAmount = session.amount_total / 100;
+
         await prisma.$transaction([
           prisma.order.update({
             where: { id: order.id },
             data: { paymentStatus: PaymentStatus.COMPLETED, status: OrderStatus.COMPLETED, invoice: invoiceUrl }
           }),
+
+
+
+
+
+
+
+
+
+
+          
           prisma.payment.create({
             data: {
               userId, orderId: order.id, productId,
-              paymentAmount: amountTotal,
+              paymentAmount:  actualPaidAmount, // amountTotal,
               amountProvider: session.customer as string || 'Stripe',
               status: PaymentStatus.COMPLETED,
               invoice: invoiceUrl,
@@ -326,11 +345,12 @@ const user = await prisma.user.findUnique({
               paymentDate: new Date()
             }
           }),
+          
           prisma.product.update({
             where: { id: productId },
             data: {
               totalPurchased: { increment: 1 }, 
-              totalRevenue: { increment: amountTotal }, 
+              totalRevenue: { increment: actualPaidAmount}, //amountTotal
               activeClients: { increment: 1 }
             }
           })
