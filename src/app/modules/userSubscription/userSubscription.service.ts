@@ -261,7 +261,8 @@ const createUserSubscriptionFromWebhook = async (
   let startDate: Date;
   let endDate: Date;
   let invoiceUrl: string | null = null;
-
+ let actualAmountPaid = 0;
+  let transactionId = stripeSubscriptionId;
   try {
 
     const subscription: any = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
@@ -276,7 +277,8 @@ const createUserSubscriptionFromWebhook = async (
     
  
     invoiceUrl = subscription.latest_invoice?.hosted_invoice_url || null;
-    
+     actualAmountPaid = subscription.latest_invoice?.amount_paid / 100 || 0;
+transactionId = subscription.latest_invoice?.payment_intent || stripeSubscriptionId;
   } catch (stripeErr) {
     console.warn('⚠️ Could not fetch dates from Stripe, using default 30 days.');
     startDate = new Date();
@@ -306,7 +308,8 @@ const createUserSubscriptionFromWebhook = async (
       data: {
         userId: user.id,
         stripeSubscriptionId: stripeSubscriptionId,
-        paymentAmount: subscriptionOffer.price,
+        paymentAmount:actualAmountPaid,
+         paymentIntentId: transactionId,
         paymentDate: new Date(),
         amountProvider: user.stripeCustomerId || "Stripe",
         status: 'COMPLETED',

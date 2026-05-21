@@ -5,6 +5,9 @@ import config from './config';
 // import { setupWebSocket } from './app/utils/websocket';
 import { setupSocketIO } from './app/utils/socketio';
 import { loadForbiddenWords } from './app/utils/forbiddenWordsCache';
+import 'dotenv/config';
+
+
 
 const port = config.port || 5000;
 

@@ -1490,6 +1490,7 @@ case 'invoice.payment_succeeded': {
     ...(paidInvoice.subscription_details?.metadata || {}),
     ...(paidInvoice.lines?.data?.[0]?.metadata || {})
   };
+const pricingRuleId = metadata.pricingRuleId;
 
   console.log(`📩 Processing Invoice: ${invoiceId} | Customer: ${stripeCustomerId}`);
 
@@ -1509,6 +1510,44 @@ case 'invoice.payment_succeeded': {
       console.log(`❌ User not found in DB for Stripe Customer: ${stripeCustomerId}`);
       break;
     }
+
+
+
+    //  PRICING RULE USAGE TRACKING 
+        const pricingRuleId = metadata.pricingRuleId;
+        if (pricingRuleId) {
+          const existingUsage = await prisma.subscriptionPricingUsage.findUnique({
+            where: {
+              pricingRuleId_userId: {
+                pricingRuleId: pricingRuleId,
+                userId: user.id,
+              },
+            },
+          });
+
+          if (!existingUsage) {
+         
+            await prisma.$transaction([
+              prisma.subscriptionPricingUsage.create({
+                data: {
+                  pricingRuleId: pricingRuleId,
+                  userId: user.id,
+                  subscriptionId: subscriptionId || '',
+                },
+              }),
+              prisma.subscriptionPricingRule.update({
+                where: { id: pricingRuleId },
+                data: { usageCount: { increment: 1 } },
+              }),
+            ]);
+            console.log(`📈 Usage count incremented for Rule: ${pricingRuleId}`);
+          }
+        }
+
+
+
+
+
 
     const productOrder = await prisma.order.findFirst({
       where: {
@@ -1535,6 +1574,7 @@ case 'invoice.payment_succeeded': {
           invoiceId: invoiceId,
           stripeSubscriptionId: subscriptionId || null,
           paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0,
+          
           amountProvider: stripeCustomerId,
           status: PaymentStatus.COMPLETED,
           invoice: paidInvoice.hosted_invoice_url || '',
