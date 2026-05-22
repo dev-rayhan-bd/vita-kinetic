@@ -1488,123 +1488,151 @@ const user = await prisma.user.findUnique({
 // }
 
 case 'invoice.payment_succeeded': {
-      const paidInvoice = event.data.object as any;
-      const invoiceId = paidInvoice.id;
-      const stripeCustomerId = paidInvoice.customer;
-      const paymentIntentId = paidInvoice.payment_intent;
-      const stripeSubscriptionId = paidInvoice.subscription || paidInvoice.lines?.data?.[0]?.subscription;
+  const paidInvoice = event.data.object as any;
+  const invoiceId = paidInvoice.id;
+  const stripeCustomerId = paidInvoice.customer;
+  const paymentIntentId = paidInvoice.payment_intent;
+  const stripeSubscriptionId =
+    paidInvoice.subscription || paidInvoice.lines?.data?.[0]?.subscription;
 
-      const metadata = {
-        ...(paidInvoice.metadata || {}),
-        ...(paidInvoice.subscription_details?.metadata || {}),
-        ...(paidInvoice.lines?.data?.[0]?.metadata || {}),
+  // ✅ FIX: প্রথমে invoice metadata নিন
+  let metadata: Record<string, string> = {
+    ...(paidInvoice.metadata || {}),
+    ...(paidInvoice.subscription_details?.metadata || {}),
+    ...(paidInvoice.lines?.data?.[0]?.metadata || {}),
+  };
+
+  // ✅ FIX: Subscription থেকে reliable metadata নিন
+  let stripeSub: any = null;
+  if (stripeSubscriptionId) {
+    try {
+      stripeSub = await stripe.subscriptions.retrieve(stripeSubscriptionId);
+      metadata = {
+        ...stripeSub.metadata, // subscription_data.metadata এখানে থাকে
+        ...metadata,           // invoice metadata override করবে যদি থাকে
       };
-
-      const pricingRuleId = metadata.pricingRuleId;
-
-      try {
-        const existingPayment = await prisma.payment.findFirst({ where: { invoiceId } });
-        if (existingPayment) break;
-
-        const user = await prisma.user.findFirst({
-          where: { stripeCustomerId: stripeCustomerId },
-          include: { userSubscriptions: { orderBy: { createdAt: 'desc' }, take: 1 } },
-        });
-
-        if (!user) break;
-
-        // FIX: USAGE TRACKING LOGIC ( ObjectID Error Solution )
-        if (pricingRuleId && pricingRuleId !== "") {
-          const existingUsage = await prisma.subscriptionPricingUsage.findFirst({
-            where: { pricingRuleId: pricingRuleId, userId: user.id },
-          });
-
-          if (!existingUsage) {
-           
-            const dbSubscription = await prisma.userSubscription.findFirst({
-              where: { stripeSubscriptionId: stripeSubscriptionId },
-            });
-
-            if (dbSubscription) {
-              await prisma.$transaction([
-                prisma.subscriptionPricingUsage.create({
-                  data: {
-                    pricingRuleId: pricingRuleId,
-                    userId: user.id,
-                    subscriptionId: dbSubscription.id, 
-                  },
-                }),
-                prisma.subscriptionPricingRule.update({
-                  where: { id: pricingRuleId },
-                  data: { usageCount: { increment: 1 } },
-                }),
-              ]);
-              console.log(`📈 Usage count updated for: ${pricingRuleId}`);
-            }
-          }
-        }
-
-       
-
-        const productOrder = await prisma.order.findFirst({
-          where: {
-            OR: [
-              { stripeSubscriptionId: stripeSubscriptionId || 'none' },
-              { id: metadata.orderId || undefined },
-            ],
-          },
-        });
-
-        if (productOrder) {
-          const stripeSub: any = await stripe.subscriptions.retrieve(stripeSubscriptionId);
-          const nextDate = new Date(stripeSub.current_period_end * 1000);
-
-          await prisma.payment.create({
-            data: {
-              userId: user.id,
-              orderId: productOrder.id,
-              productId: productOrder.productId,
-              paymentIntentId: paymentIntentId || `sub_pi_${invoiceId}`,
-              invoiceId: invoiceId,
-              stripeSubscriptionId: stripeSubscriptionId,
-              paymentAmount: paidInvoice.amount_paid / 100,
-              amountProvider: stripeCustomerId,
-              status: PaymentStatus.COMPLETED,
-              invoice: paidInvoice.hosted_invoice_url || '',
-            },
-          });
-
-          await prisma.order.update({
-            where: { id: productOrder.id },
-            data: { nextBillingDate: nextDate, invoice: paidInvoice.hosted_invoice_url },
-          });
-        } else {
-          const stripeSub: any = await stripe.subscriptions.retrieve(stripeSubscriptionId);
-          const newEnd = new Date(stripeSub.current_period_end * 1000);
-
-          await prisma.payment.create({
-            data: {
-              userId: user.id,
-              paymentIntentId: paymentIntentId || stripeSubscriptionId,
-              stripeSubscriptionId: stripeSubscriptionId,
-              invoiceId: invoiceId,
-              paymentAmount: paidInvoice.amount_paid / 100,
-              amountProvider: stripeCustomerId,
-              status: PaymentStatus.COMPLETED,
-              invoice: paidInvoice.hosted_invoice_url || '',
-            },
-          });
-
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { isSubscribed: true, subscriptionEnd: newEnd, stripeSubscriptionId: stripeSubscriptionId },
-          });
-        }
-      } catch (error: any) {
-        console.error('❌ Webhook Error:', error.message);
-      }
-      break;
+    } catch (e: any) {
+      console.error('❌ Subscription retrieve error:', e.message);
     }
+  }
+
+  const pricingRuleId = metadata.pricingRuleId;
+
+  try {
+    // Duplicate payment check
+    const existingPayment = await prisma.payment.findFirst({ where: { invoiceId } });
+    if (existingPayment) break;
+
+    // User খুঁজুন
+    const user = await prisma.user.findFirst({
+      where: { stripeCustomerId: stripeCustomerId },
+      include: { userSubscriptions: { orderBy: { createdAt: 'desc' }, take: 1 } },
+    });
+
+    if (!user) break;
+
+    // ✅ FIX: Usage tracking — pricingRuleId এখন সঠিকভাবে পাবে
+    if (pricingRuleId && pricingRuleId !== '') {
+      const existingUsage = await prisma.subscriptionPricingUsage.findFirst({
+        where: { pricingRuleId: pricingRuleId, userId: user.id },
+      });
+
+      if (!existingUsage) {
+        const dbSubscription = await prisma.userSubscription.findFirst({
+          where: { stripeSubscriptionId: stripeSubscriptionId },
+        });
+
+        if (dbSubscription) {
+          await prisma.$transaction([
+            prisma.subscriptionPricingUsage.create({
+              data: {
+                pricingRuleId: pricingRuleId,
+                userId: user.id,
+                subscriptionId: dbSubscription.id,
+              },
+            }),
+            prisma.subscriptionPricingRule.update({
+              where: { id: pricingRuleId },
+              data: { usageCount: { increment: 1 } },
+            }),
+          ]);
+          console.log(`📈 Usage count updated for pricingRuleId: ${pricingRuleId}`);
+        } else {
+          console.warn(`⚠️ dbSubscription not found for stripeSubscriptionId: ${stripeSubscriptionId}`);
+        }
+      } else {
+        console.log(`ℹ️ Usage already tracked for pricingRuleId: ${pricingRuleId}, userId: ${user.id}`);
+      }
+    } else {
+      console.log(`ℹ️ No pricingRuleId found in metadata, skipping usage tracking`);
+    }
+
+    // ✅ nextDate already আছে stripeSub থেকে, আবার retrieve করতে হবে না
+    const nextDate = stripeSub
+      ? new Date(stripeSub.current_period_end * 1000)
+      : null;
+
+    // Order খুঁজুন
+    const productOrder = await prisma.order.findFirst({
+      where: {
+        OR: [
+          { stripeSubscriptionId: stripeSubscriptionId || 'none' },
+          { id: metadata.orderId || undefined },
+        ],
+      },
+    });
+
+    if (productOrder) {
+      await prisma.payment.create({
+        data: {
+          userId: user.id,
+          orderId: productOrder.id,
+          productId: productOrder.productId,
+          paymentIntentId: paymentIntentId || stripeSubscriptionId,
+          invoiceId: invoiceId,
+          stripeSubscriptionId: stripeSubscriptionId,
+          paymentAmount: paidInvoice.amount_paid / 100,
+          amountProvider: stripeCustomerId,
+          status: PaymentStatus.COMPLETED,
+          invoice: paidInvoice.hosted_invoice_url || '',
+        },
+      });
+
+      await prisma.order.update({
+        where: { id: productOrder.id },
+        data: {
+          nextBillingDate: nextDate,
+          invoice: paidInvoice.hosted_invoice_url,
+        },
+      });
+    } else {
+      await prisma.payment.create({
+        data: {
+          userId: user.id,
+          paymentIntentId: paymentIntentId || stripeSubscriptionId,
+          stripeSubscriptionId: stripeSubscriptionId,
+          invoiceId: invoiceId,
+          paymentAmount: paidInvoice.amount_paid / 100,
+          amountProvider: stripeCustomerId,
+          status: PaymentStatus.COMPLETED,
+          invoice: paidInvoice.hosted_invoice_url || '',
+        },
+      });
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          isSubscribed: true,
+          subscriptionEnd: nextDate,
+          stripeSubscriptionId: stripeSubscriptionId,
+        },
+      });
+    }
+  } catch (error: any) {
+    console.error('❌ Webhook Error:', error.message);
+  }
+  break;
+}
 
 
     case 'invoice.payment_failed': {
