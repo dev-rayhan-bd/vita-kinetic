@@ -2,7 +2,7 @@ import { UserRoleEnum } from '@prisma/client';
 import express, { Request, Response } from 'express';
 import auth from '../../middlewares/auth';
 import validateRequest from '../../middlewares/validateRequest';
-import { userSubscriptionController } from './userSubscription.controller';
+import { userSubscriptionController } from './userSubscription.controller'; 
 import { userSubscriptionValidation } from './userSubscription.validation';
 import checkSubscriptionForTrainers from '../../middlewares/checkSubscriptionForSalonOwners';
 import prisma from '../../utils/prisma';

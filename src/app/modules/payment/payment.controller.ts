@@ -1490,7 +1490,7 @@ case 'invoice.payment_succeeded': {
     ...(paidInvoice.subscription_details?.metadata || {}),
     ...(paidInvoice.lines?.data?.[0]?.metadata || {})
   };
-const pricingRuleId = metadata.pricingRuleId;
+// const pricingRuleId = metadata.pricingRuleId;
 
   console.log(`📩 Processing Invoice: ${invoiceId} | Customer: ${stripeCustomerId}`);
 
@@ -1512,10 +1512,11 @@ const pricingRuleId = metadata.pricingRuleId;
     }
 
 
-
     //  PRICING RULE USAGE TRACKING 
-        const pricingRuleId = metadata.pricingRuleId;
-        if (pricingRuleId) {
+    const pricingRuleId = metadata.pricingRuleId;
+    console.log("🔍 Pricing Rule from Metadata:", pricingRuleId);
+        if (pricingRuleId && pricingRuleId !== "") {
+          console.log("🔍 Pricing Rule from Metadata:", pricingRuleId);
           const existingUsage = await prisma.subscriptionPricingUsage.findUnique({
             where: {
               pricingRuleId_userId: {
@@ -1601,7 +1602,7 @@ const pricingRuleId = metadata.pricingRuleId;
       await prisma.payment.create({
         data: {
           userId: user.id,
-          paymentIntentId: paymentIntentId,
+          paymentIntentId: paymentIntentId || subscriptionId,
           stripeSubscriptionId: subscriptionId || user.stripeSubscriptionId || null,
           invoiceId: invoiceId,
           paymentAmount: paidInvoice.amount_paid ? paidInvoice.amount_paid / 100 : 0, 
