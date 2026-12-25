@@ -40,17 +40,6 @@ app.use('/api/v1', generalLimiter);
 app.use(
   cors({
     origin: [
-      'http://localhost:3001',
-      'http://localhost:3000',
-      'https://vitakinetic.com',
-      'https://dashboard.vitakinetic.com',
-      'http://localhost:5173',
-      'http://10.10.20.25:3000',
-      'http://10.10.20.20:5173',
-      'http://10.10.20.26:6080',
-      'http://localhost:5174',
-      'https://vitakinetic-trainer.vercel.app',
-      'https://mikefiremerritt-dashboard.vercel.app',
       'https://vitaKinetic.com',
       'https://www.vitaKinetic.com',
       'https://dashboard.vitaKinetic.com',
